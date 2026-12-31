@@ -10,11 +10,13 @@ Survol de Lyon et Villeurbanne à l'échelle 1:1, à la troisième personne, dan
 
 ![Le carrefour du métro, un soir de pluie](captures/carrefour-nuit.jpg)
 
-**État : prototype.** La Presqu'île (Lyon 2e) a été redessinée : immeubles, sol, arbres et lampadaires. Il n'y a aucun véhicule. La place Bellecour et ses abords vont plus loin : vraies photos de façades mises en relief, pavillons modélisés, matières photographiées. Le reste de la ville affiche le photomaillage de la Métropole.
+![La rue de la République et ses fils de trolleybus](captures/republique-nord.jpg)
+
+**État : prototype.** La Presqu'île (Lyon 2e) a été redessinée : immeubles, sol, arbres et lampadaires. Il n'y a aucun véhicule. La place Bellecour, ses abords et la rue de la République vont plus loin : vraies photos de façades mises en relief, pavillons modélisés, matières photographiées. Le reste de la ville affiche le photomaillage de la Métropole.
 
 ## Jouer
 
-**En ligne : <https://neexs.github.io/flylugdunum/>** (ordinateur avec carte graphique dédiée ; compter environ 250 Mo au premier chargement, davantage en explorant la ville)
+**En ligne : <https://neexs.github.io/flylugdunum/>** (ordinateur avec carte graphique dédiée ; compter environ 270 Mo au premier chargement, davantage en explorant la ville)
 
 ### Sur son ordinateur
 
@@ -53,4 +55,4 @@ Sur un autre système : `python lyon-vol/serveur.py`, puis ouvrir <http://localh
 
 ## Données
 
-Photomaillage 3D 2023, maquette 3D 2018 et arbres : Métropole de Lyon. Eau et routes : IGN, BD TOPO. Données sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). Mobilier, feux et pistes cyclables de Bellecour : © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL. Bitume et trottoirs : photo aérienne de la maquette 2018. Autres matières : Poly Haven et ambientCG (CC0).
+Photomaillage 3D 2023, maquette 3D 2018 et arbres : Métropole de Lyon. Eau et routes : IGN, BD TOPO. Données sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). Mobilier, feux et pistes cyclables des quartiers refaits : © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL. Bitume et trottoirs : photo aérienne de la maquette 2018. Autres matières : Poly Haven et ambientCG (CC0).

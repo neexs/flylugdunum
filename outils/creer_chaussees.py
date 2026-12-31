@@ -10,6 +10,15 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import convertir_batiments as cb
 P = .5
+def effacer_releve(mq, don, mn, P):
+    """Dans les quartiers refaits, le relevé 3D de 2023 (terrasses, véhicules) disparaît des rues et des sols piétons."""
+    import importlib
+    for q, z in cb.QUARTIERS.items():
+        f = cb.dq(don, q) + '/sd_place.npy'
+        if q == 'bellecour' or not os.path.exists(f): continue
+        sd = np.load(f); pb = importlib.import_module('plan_' + q); zone = (sd > -3) | pb.pietons(*sd.shape); a = [int(round((z['photo'][k] - mn[k % 2]) / P)) for k in range(4)]; h, w = a[3] - a[1], a[2] - a[0]
+        zone = np.asarray(Image.fromarray(zone.astype(np.uint8)).resize((w, h), Image.NEAREST))[::-1] > 0; r = mq[a[1]:a[3], a[0]:a[2], 0]; zone = zone[:r.shape[0], :r.shape[1]]; r[...] = np.where(zone & (r < 200), 70, r)
+    return mq
 def lire_sol(dos):
     b = open(dos + '/sol.glb', 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20 + n]); r = []
     for p in J['meshes'][0]['primitives']:
@@ -66,8 +75,10 @@ def main(don, dos):
         b = np.asarray(Image.open(don + '/place_brute.png')).astype(np.float32).mean(2); h_, w_ = ip[3] - ip[1], ip[2] - ip[0]; b = np.asarray(Image.fromarray(b).resize((w_, h_), Image.BOX))[::-1]; ru = plan[ip[1]:ip[3], ip[0]:ip[2]] > 34
         cl = nd.gaussian_filter(b * ru, 9) / (nd.gaussian_filter(ru.astype(np.float32), 9) + 1e-3) > 84; po = Image.new('L', (w_, h_)); ImageDraw.Draw(po).polygon([((x - cb.ZONE_PHOTO[0]) / P, (y - cb.ZONE_PHOTO[1]) / P) for x, y in ((-319, -345), (-71, -445), (-123, -605), (-415, -525))], fill=255)
         lum = lambda m, k=10: nd.gaussian_filter(m.astype(np.float32), k); ph = ((nd.distance_transform_edt(np.asarray(po) == 0) * P < 17) | cl) & ru; pr = lum(ru); ph = np.where(pr > .02, lum(ph) / (pr + 1e-4) > .5, True) | (np.asarray(po) > 0); photo_[ip[1]:ip[3], ip[0]:ip[2]] = ph; G[photo_] = 0
+    for q_, z_ in cb.QUARTIERS.items():
+        if q_ != 'bellecour': a_ = [int(round((z_['photo'][a] - mn[a % 2]) / P)) for a in range(4)]; photo_[a_[1]:a_[3], a_[0]:a_[2]] = True
     np.save(don + '/plan_rues.npy', plan[ip[1]:ip[3], ip[0]:ip[2]].astype(np.uint8)); reel = lambda o: bool(photo_[min(H - 1, max(0, int((o[1] - mn[1]) / P))), min(W - 1, max(0, int((o[0] - mn[0]) / P)))])
-    mq[..., 1] = G.astype(np.uint8); Image.fromarray(mq).save(dos + '/masque.png', optimize=True); print('chaussée', round((sol & (sd > 0)).sum() * P * P / 1e4, 1), 'ha, trottoirs', round((zone & (sd <= 0)).sum() * P * P / 1e4, 1), 'ha, piéton', round(pieton.sum() * P * P / 1e4, 1), 'ha')
+    mq[..., 1] = G.astype(np.uint8); mq = effacer_releve(mq, don, mn, P); Image.fromarray(mq).save(dos + '/masque.png', optimize=True); print('chaussée', round((sol & (sd > 0)).sum() * P * P / 1e4, 1), 'ha, trottoirs', round((zone & (sd <= 0)).sum() * P * P / 1e4, 1), 'ha, piéton', round(pieton.sum() * P * P / 1e4, 1), 'ha')
     # Altitude exacte sur les triangles du sol
     T = lire_sol(dos); idt = Image.new('I', (W * 2, H * 2)); di = ImageDraw.Draw(idt); q = (T[:, :, :2] - mn) / P * 2
     for i in np.nonzero((q.max(1) > 0).all(1) & (q[:, :, 0].min(1) < W * 2) & (q[:, :, 1].min(1) < H * 2))[0]: di.polygon([tuple(a) for a in q[i]], fill=int(i) + 1)

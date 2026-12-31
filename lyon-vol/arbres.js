@@ -4,6 +4,8 @@ import { uniformesMatieres, GLSL_MATIERES } from './matieres.js';
 const C = window.Cesium;
 const PRES = 150; // mètres : au-delà, version allégée
 
+// Quartiers au sol refait : cadre en mètres (ouest, sud, est, nord) et sens de pose des dalles.
+export const QUARTIERS = [{ s: '', z: [-494.5, -679.5, 39.5, -245.5], f: [-495, -680, 535, 435], axe: [0, 0] }, { s: '_republique', z: [-44.5, -245, 149.5, 399.5], f: [-45, -245, 195, 645], axe: [0.0397, 0.9992], cables: true }];
 export function creerArbres(scene, enu, { commun, uniformes, portee, reglerSol }) {
   const uni = () => ({ ...uniformes(), uTemps: { type: C.UniformType.FLOAT, value: 0 }, uLoin: { type: C.UniformType.FLOAT, value: 0 } });
   const shaderArbre = (loin) => new C.CustomShader({
@@ -37,10 +39,10 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
 }`,
   });
   // Places : même sol, posé 2 cm plus haut, avec sa photo fine et limité à son cadre.
-  const shaderSol = creerSol(false), shaderPlace = creerSol(true);
+  const shaderSol = creerSol(null), shadersPlace = QUARTIERS.map(creerSol);
   function creerSol(place) { return new C.CustomShader({
     lightingModel: C.LightingModel.UNLIT,
-    uniforms: { ...uni(), ...uniformesMatieres(['gravier']), ...(place ? {} : uniformesMatieres(['route', 'pave'], ['d'])), ...(place ? { uZoneF: { type: C.UniformType.VEC4, value: new C.Cartesian4(-495, -680, 535, 435) }, uFin: { type: C.UniformType.SAMPLER_2D, value: new C.TextureUniform({ typedArray: new Uint8Array(4), width: 1, height: 1 }) } } : {}), uZone: { type: C.UniformType.VEC4, value: new C.Cartesian4(0, 0, 1, 1) }, uMasque: { type: C.UniformType.SAMPLER_2D, value: new C.TextureUniform({ typedArray: new Uint8Array(4), width: 1, height: 1 }) } },
+    uniforms: { ...uni(), ...uniformesMatieres(['gravier']), ...(place ? {} : uniformesMatieres(['route', 'pave'], ['d'])), ...(place ? { uZoneF: { type: C.UniformType.VEC4, value: new C.Cartesian4(...place.f) }, uFin: { type: C.UniformType.SAMPLER_2D, value: new C.TextureUniform({ typedArray: new Uint8Array(4), width: 1, height: 1 }) } } : {}), uZone: { type: C.UniformType.VEC4, value: new C.Cartesian4(0, 0, 1, 1) }, uMasque: { type: C.UniformType.SAMPLER_2D, value: new C.TextureUniform({ typedArray: new Uint8Array(4), width: 1, height: 1 }) } },
     vertexShaderText: 'void vertexMain(VertexInput vsInput, inout czm_modelVertexOutput vsOutput) { vsOutput.positionMC.z -= ' + (place ? '0.12' : '0.14') + '; }',
     fragmentShaderText: commun + GLSL_MATIERES + `
 float trait(float x, float demi, float px) { return clamp((demi - abs(x)) / px + 0.5, 0.0, 1.0); }
@@ -50,7 +52,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   if (dist > limite(p.xy, hach(gl_FragCoord.xy))) discard;
   vec2 k = (p.xy - uZone.xy) / uZone.zw;
   if (any(lessThan(k, vec2(0.0))) || any(greaterThan(k, vec2(1.0)))) discard;
-  ${place ? 'vec2 cu = fsInput.attributes.texCoord_0; if (any(lessThan(cu, vec2(0.0))) || any(greaterThan(cu, vec2(1.0))) || p.x < -494.5 || p.x > 39.5 || p.y < -679.5 || p.y > -245.5) discard;' : 'if (p.x > -494.4 && p.x < 39.4 && p.y > -679.4 && p.y < -245.6) discard; // sol en relief'}
+  ${place ? 'vec2 cu = fsInput.attributes.texCoord_0; if (any(lessThan(cu, vec2(0.0))) || any(greaterThan(cu, vec2(1.0))) || ' + `p.x < ${place.z[0].toFixed(2)} || p.x > ${place.z[2].toFixed(2)} || p.y < ${place.z[1].toFixed(2)} || p.y > ${place.z[3].toFixed(2)}) discard;` : QUARTIERS.map((q) => `if (p.x > ${(q.z[0] + 0.1).toFixed(2)} && p.x < ${(q.z[2] - 0.1).toFixed(2)} && p.y > ${(q.z[1] + 0.1).toFixed(2)} && p.y < ${(q.z[3] - 0.1).toFixed(2)}) discard;`).join(' ') + ' // sol en relief'}
   // Un peu plus large que la découpe : en vue rasante, on voit sous les anciens volumes.
   pente(p.xy);
   ${place ? 'float large = 1.0;' : 'float large = texture(uMasque, k).r;'}
@@ -75,6 +77,9 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
     float f1 = clamp(1.3 - px * 5.0, 0.0, 1.0), f2 = clamp(1.3 - px * 12.0, 0.0, 1.0), f3 = clamp(1.3 - px * 28.0, 0.0, 1.0);
     float gr1 = bruit(p.xy * 5.3) - 0.5, gr2 = bruit(p.xy * 14.0 + 7.0) - 0.5, gr3 = bruit(p.xy * 37.0) - 0.5, gr4 = hach(floor(p.xy * 70.0)) - 0.5, grs = 0.16 * f1 * gr1 + 0.26 * f1 * gr2 + 0.42 * f2 * gr3 + 0.34 * f3 * gr4;
     bit *= 1.0 + grs; tro *= 1.0 + 0.62 * grs; dal *= 1.0 + 0.5 * grs;
+    ${place?.axe[1] ? `{ // Dalles de granit à joints décalés, posées dans le sens de la rue : trop fines pour la photo
+      vec2 ax = vec2(${place.axe[0].toFixed(4)}, ${place.axe[1].toFixed(4)}), q = vec2(dot(p.xy, vec2(ax.y, -ax.x)), dot(p.xy, ax)) / vec2(0.40, 0.80); q.y += 0.5 * mod(floor(q.x), 2.0); vec2 id = floor(q), jd = (0.5 - abs(fract(q) - 0.5)) * vec2(0.40, 0.80);
+      float jt = clamp((0.006 - min(jd.x, jd.y)) / max(px, 0.003) + 0.5, 0.0, 1.0) * clamp(1.25 - px * 14.0, 0.0, 1.0), loinD = clamp(1.2 - px * 4.0, 0.0, 1.0); dal *= (1.0 + (0.20 * hach(id) - 0.10) * loinD) * mix(vec3(1.0), vec3(1.03, 1.0, 0.95), hach(id + 7.0) * loinD) * (1.0 - 0.45 * jt); }` : ''}
     // Poussière claire au caniveau, comme sur la photo
     bit = mix(bit, vec3(0.150, 0.138, 0.120), 0.30 * exp(-max(d, 0.0) * 2.4) * (0.4 + bruit(p.xy * 1.4)));
     vec3 s = ${place ? 'mix(dal, tro, smoothstep(0.12, 0.32, classe))' : 'mix(tro, dal, smoothstep(40.0, 26.0, bord))'};
@@ -95,7 +100,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   // Le relief de la matière accroche le soleil ; ses creux restent sombres
   { float at = 1.0 - smoothstep(45.0, 220.0, dist); vec3 nr = normalize(vec3(relief.xy * 0.9, 1.0)); c *= mix(1.0, clamp(dot(nr, uSol) / max(uSol.z, 0.22), 0.35, 1.75), contraste() * at) * mix(1.0, 0.72 + 0.50 * relief.z, at); }
   // Même lumière que le reste du sol, assombrie sous le feuillage.
-  vec2 kn = (floor(k * vec2(textureSize(uMasque, 0))) + 0.5) / vec2(textureSize(uMasque, 0)); float mq = ${place} || bord > 9.0 ? 0.0 : texture(uMasque, kn).r, sous = smoothstep(0.42, 0.54, mq) * (1.0 - smoothstep(0.6, 0.8, mq)), objet = smoothstep(0.24, 0.34, mq) * (1.0 - smoothstep(0.40, 0.46, mq));
+  vec2 kn = (floor(k * vec2(textureSize(uMasque, 0))) + 0.5) / vec2(textureSize(uMasque, 0)); float mq = ${!!place} || bord > 9.0 ? 0.0 : texture(uMasque, kn).r, sous = smoothstep(0.42, 0.54, mq) * (1.0 - smoothstep(0.6, 0.8, mq)), objet = smoothstep(0.24, 0.34, mq) * (1.0 - smoothstep(0.40, 0.46, mq));
   c = mix(c, vec3(0.115, 0.113, 0.112) * (0.9 + 0.2 * bruit(p.xy * 1.3)), objet * 0.85); // bitume sous les véhicules
   material.diffuse = c * mix(uOmb, uLum, smoothstep(-0.25, 0.75, uSol.z)) * mix(1.0, 0.92, sous) + c * lampes(p, vec3(0.0, 0.0, 1.0));
   material.diffuse *= mix(1.0, 0.52, uMouille);
@@ -144,9 +149,9 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   material.diffuse = (c * mix(uOmb * 0.92, uLum, smoothstep(-0.1, 0.7, dot(n, uSol))) + c * lampes(p, n)) * mix(1.0, 0.6, uMouille);
 }`,
   });
-  async function carteFine() {
-    const im = await createImageBitmap(await (await fetch('batiments/place_fin.png')).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), cv = new OffscreenCanvas(im.width, im.height), g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
-    shaderPlace.setUniform('uFin', new C.TextureUniform({ typedArray: new Uint8Array(g.getImageData(0, 0, im.width, im.height).data.buffer), width: im.width, height: im.height, repeat: false }));
+  async function carteFine(q, i) {
+    const im = await createImageBitmap(await (await fetch(`batiments/place_fin${q.s}.png`)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), cv = new OffscreenCanvas(im.width, im.height), g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+    shadersPlace[i].setUniform('uFin', new C.TextureUniform({ typedArray: new Uint8Array(g.getImageData(0, 0, im.width, im.height).data.buffer), width: im.width, height: im.height, repeat: false }));
   }
   // Lampadaires et mobilier : métal et vitres reflètent le ciel. texCoord.x = brillance.
   // Au-delà de 1, la brillance code une lampe de feu : 2 rouge, 3 orange, 4 vert, 5 et 6 piétons ; +10 pour les rues croisées.
@@ -178,15 +183,15 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   const pres = shaderArbre(0), loin = shaderArbre(1), etat = { visible: false, cases: [], fixes: [], loin: [] };
   const charger = async (url, customShader, shadows = C.ShadowMode.DISABLED) => C.Model.fromGltfAsync({ ...(url.endsWith('.z') ? { gltf: await lireModele(url), basePath: url } : { url }), modelMatrix: enu, upAxis: C.Axis.Z, forwardAxis: C.Axis.X, customShader, enablePick: false, shadows, show: false })
     .then((m) => { m.environmentMapManager.enabled = false; scene.primitives.add(m); return m; }); // sans carte d'environnement : inutile ici, et très coûteuse
-  const pret = Promise.all([charger('batiments/sol.glb.z', shaderSol, C.ShadowMode.RECEIVE_ONLY), charger('batiments/places.glb.z', shaderPlace, C.ShadowMode.RECEIVE_ONLY), charger('batiments/marquages.glb.z', shaderMarquage, C.ShadowMode.RECEIVE_ONLY), charger('batiments/mobilier.glb', objFixe, C.ShadowMode.ENABLED), charger('batiments/bordures.glb.z', shaderBordure, C.ShadowMode.RECEIVE_ONLY), charger('batiments/marques_place.glb', shaderPochoir, C.ShadowMode.RECEIVE_ONLY), carteFine(), ...['arbres', 'objets'].map((n) => fetch(`batiments/${n}.json`).then((r) => r.json()))]).then(async ([s, pl, ma, mo, bo, mp, , ja, jo]) => {
-    etat.fixes = [s, pl, ma, mo, bo, mp];
+  const pret = Promise.all([charger('batiments/sol.glb.z', shaderSol, C.ShadowMode.RECEIVE_ONLY), charger('batiments/marquages.glb.z', shaderMarquage, C.ShadowMode.RECEIVE_ONLY), Promise.all(QUARTIERS.flatMap(({ s, cables }, i) => [...(cables ? [charger(`batiments/cables${s}.glb`, objFixe)] : []), charger(`batiments/places${s}.glb.z`, shadersPlace[i], C.ShadowMode.RECEIVE_ONLY), charger(`batiments/mobilier${s}.glb`, objFixe, C.ShadowMode.ENABLED), charger(`batiments/bordures${s}.glb.z`, shaderBordure, C.ShadowMode.RECEIVE_ONLY), charger(`batiments/marques_place${s}.glb`, shaderPochoir, C.ShadowMode.RECEIVE_ONLY)])), Promise.all(QUARTIERS.map(carteFine)), ...['arbres', 'objets'].map((n) => fetch(`batiments/${n}.json`).then((r) => r.json()))]).then(async ([s, ma, qu, , ja, jo]) => {
+    etat.fixes = [s, ma, ...qu];
     const T = ja.loin.taille; etat.loin = await Promise.all(ja.loin.cases.map(async ([x, y]) => ({ x0: x * T, y0: y * T, x1: (x + 1) * T, y1: (y + 1) * T, m: await charger(`batiments/arbres/loin_${x}_${y}.glb`, loin) })));
     const cases = (j, nom, shader) => j.cases.map(([x, y]) => ({ x: (x + 0.5) * j.taille, y: (y + 0.5) * j.taille, url: `batiments/${nom}/${x}_${y}.glb`, shader, m: null, demande: false }));
     etat.cases = [...cases(ja, 'arbres', pres), ...cases(jo, 'objets', objPres)];
   });
   return {
-    pret, shaders: [pres, loin, shaderSol, shaderPlace, shaderMarquage, shaderPochoir, shaderBordure, objFixe, objPres, objLoin],
-    masque(zone, texture) { for (const s of [shaderSol, shaderPlace]) { s.setUniform('uZone', zone); s.setUniform('uMasque', texture()); } },
+    pret, shaders: [pres, loin, shaderSol, ...shadersPlace, shaderMarquage, shaderPochoir, shaderBordure, objFixe, objPres, objLoin],
+    masque(zone, texture) { for (const s of [shaderSol, ...shadersPlace]) { s.setUniform('uZone', zone); s.setUniform('uMasque', texture()); } },
     set visible(x) { etat.visible = x; for (const m of etat.fixes) m.show = x; for (const c of etat.loin) c.m.show = x; for (const c of etat.cases) if (c.m) c.m.show = false; },
     maj(cam, temps) {
       pres.setUniform('uTemps', temps); loin.setUniform('uTemps', temps); objFixe.setUniform('uTemps', temps);

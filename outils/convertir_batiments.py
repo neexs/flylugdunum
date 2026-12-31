@@ -155,8 +155,17 @@ def hasard(s, k=0): return int(hashlib.md5(f'{s}{k}'.encode()).hexdigest()[:6], 
 PALETTE = [(.80, .70, .55), (.83, .76, .64), (.78, .62, .50), (.74, .66, .56), (.80, .60, .44), (.76, .73, .67)]
 def lin(c): return np.power(np.clip(c, 0, 1), 2.2)
 
-ZONE_PHOTO = (-495, -680, 40, -245)  # Bellecour : façades sur rue et toits gardent leurs vraies photos (creer_facades.py)
-ZONE_FACADES = (-495, -680, 125, -190)  # un peu plus large : angles nord-est et bas de la rue de la République
+# Quartiers refaits d'après de vraies photos, en mètres autour de (4.835, 45.762) : ouest, sud, est, nord.
+# Les scripts travaillent sur celui de la variable d'environnement QUARTIER (bellecour par défaut).
+QUARTIERS = {'bellecour': dict(photo=(-495, -680, 40, -245), facades=(-495, -680, 125, -190)),
+             'republique': dict(photo=(-45, -245, 150, 400), facades=(5, -190, 125, 400))}
+Q = os.environ.get('QUARTIER', 'bellecour'); ZONE_PHOTO, ZONE_FACADES = QUARTIERS[Q]['photo'], QUARTIERS[Q]['facades']
+def dq(don, q=None):
+    """Dossier des données propres au quartier."""
+    d = don if (q or Q) == 'bellecour' else f'{don}/{q or Q}'; os.makedirs(d, exist_ok=True); return d
+def nq(nom, q=None):
+    """Nom d'un fichier du jeu pour le quartier : places.glb -> places_republique.glb."""
+    b, e = nom.rsplit('.', 1); return nom if (q or Q) == 'bellecour' else f'{b}_{q or Q}.{e}'
 def main(arch, sortie):
     z = zipfile.ZipFile(arch); noms = z.namelist()
     fb = next(n for n in noms if n.endswith('.gml') and '_BATI_2018' in n); base = fb.rsplit('/', 1)[0] + '/'
@@ -268,7 +277,7 @@ def main(arch, sortie):
     dossier = base  # « base » est réutilisé plus bas
     PH = []; pxm = lambda p: float(np.sqrt(np.mean([np.sum(((p[0][1][a] - p[0][1][a - 1]) * TI[p[0][2]]) ** 2) / max(1e-6, np.sum((p[0][0][a] - p[0][0][a - 1]) ** 2)) for a in range(len(p[0][0]))])))
     TI = {}
-    def reel(b): c = np.mean([p[0][0][:, :2].mean(0) for p in b['sols']], 0); return ZONE_FACADES[0] < c[0] < ZONE_FACADES[2] and ZONE_FACADES[1] < c[1] < ZONE_FACADES[3]
+    def reel(b): c = np.mean([p[0][0][:, :2].mean(0) for p in b['sols']], 0); return next((q for q, v in QUARTIERS.items() if v['facades'][0] < c[0] < v['facades'][2] and v['facades'][1] < c[1] < v['facades'][3]), None)
     def taille_image(im):
         if im not in TI: TI[im] = np.array(Image.open(io.BytesIO(z.read(dossier + im))).size, float)
     fr = os.path.join(os.path.dirname(arch), '..', 'objets_rue.npz'); rue = np.load(fr)['rue'].copy() if os.path.exists(fr) else None; from scipy import ndimage as nd_
@@ -377,7 +386,8 @@ def main(arch, sortie):
     print(nf, 'façades avec fenêtres,', nc, 'cheminées,', nb, 'balcons,', nl, 'lucarnes')
     m2 = Lot(); cu = np.cumsum([0] + [len(v) for v in murs.v]); k = int(np.searchsorted(cu, murs.n / 2)); d = int(cu[k]); m2.v, m2.i, m2.n = murs.v[k:], [i - d for i in murs.i[k:]], murs.n - d; murs.v, murs.i, murs.n = murs.v[:k], murs.i[:k], d
     glb(sortie + '/murs_1.glb', [(murs, None)]); glb(sortie + '/murs_2.glb', [(m2, None)]); glb(sortie + '/toits.glb', [(l, jpeg(a)) for l, a in zip(toits, pl)])  # deux fichiers : GitHub refuse plus de 100 Mo
-    pickle.dump(PH, open(os.path.join(os.path.dirname(arch), '..', 'facades.pickle'), 'wb')); print(sum(x[0] == 'mur' for x in PH), 'murs et', sum(x[0] == 'toit' for x in PH), 'toits en vraie photo')
+    for q in QUARTIERS: pickle.dump([x for x in PH if bats[x[1]]['reel'] == q] , open(dq(os.path.join(os.path.dirname(arch), '..'), q) + '/facades.pickle', 'wb'))
+    print(sum(x[0] == 'mur' for x in PH), 'murs et', sum(x[0] == 'toit' for x in PH), 'toits en vraie photo')
     # Monuments : leurs propres photos
     par = {}
     for f, ps in mon:

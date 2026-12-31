@@ -9,7 +9,7 @@ import convertir_batiments as cb
 Image.MAX_IMAGE_PIXELS = None
 X0, Y0, X1, Y1 = cb.ZONE_PHOTO; K = 10  # pixels par mètre
 def mosaique(arch, don):
-    f = don + '/place_brute.png'; g = don + '/place_sol.npz'
+    f = cb.dq(don) + '/place_brute.png'; g = cb.dq(don) + '/place_sol.npz'
     if os.path.exists(f): return np.asarray(Image.open(f)).copy(), np.load(g)['T']
     z = zipfile.ZipFile(arch); n = next(n for n in z.namelist() if n.endswith('.gml') and '_TIN_' in n); base = n.rsplit('/', 1)[0] + '/'; s = z.read(n).decode('utf8', 'replace'); uv, G = {}, {}
     for t in re.findall(r'<app:ParameterizedTexture>.*?</app:ParameterizedTexture>', s, re.S):
@@ -29,7 +29,7 @@ def hauteurs(don, dos, pas=.5):
     info = json.load(open(dos + '/infos.json')); i, j = int((X0 - info['x0']) * 4), int((Y0 - info['y0']) * 4); w, h = int((X1 - X0) * 4), int((Y1 - Y0) * 4)
     z = np.load(don + '/objets_rue.npz')['z'][j:j + h, i:i + w].astype(np.float32); s = np.kron(np.load(don + '/altitude_sol.npy'), np.ones((4, 4), np.float32))[j:j + h, i:i + w]
     s = np.where(s < -900, np.nan, s); s = np.where(np.isnan(s), np.nanmedian(s), s); z = np.where(z < -90, s, z); r = lambda a, f: f(a.reshape(h // 2, 2, w // 2, 2), (1, 3))[::-1]
-    mq = np.asarray(Image.open(dos + '/masque.png'))[j // 2:(j + h) // 2, i // 2:(i + w) // 2][::-1]; mq = mq.copy(); mq[..., 1] = np.load(don + '/plan_rues.npy')[::-1] if os.path.exists(don + '/plan_rues.npy') else mq[..., 1]; return r(z, np.max), r(s, np.mean), mq
+    mq = np.asarray(Image.open(dos + '/masque.png'))[j // 2:(j + h) // 2, i // 2:(i + w) // 2][::-1]; mq = mq.copy(); mq[..., 1] = np.load(cb.dq(don) + '/plan_rues.npy')[::-1] if os.path.exists(cb.dq(don) + '/plan_rues.npy') else mq[..., 1]; return r(z, np.max), r(s, np.mean), mq
 def ombre(z, s, az, el, pas=.5):
     o = np.zeros(z.shape, bool); dx, dy, t = np.sin(az), -np.cos(az), np.tan(el)
     for k in range(1, 95):
@@ -81,11 +81,11 @@ def voitures(L, mq, z, s):
         eff[q] |= k
     print(len(V), 'véhicules relevés sur la photo'); return np.array(V), nd.binary_dilation(eff, iterations=5)
 def main(arch, don, dos):
-    M, T = mosaique(arch, don); L, hors, z, s, mq = eclaircir(M, don, dos); L = boucher(L, hors); V, eff = voitures(L, mq, z, s); np.save(don + '/voitures_place.npy', V); L = boucher(L, eff); bi = nd.gaussian_filter(np.kron((mq[..., 1] > 120).astype(np.float32), np.ones((5, 5), np.float32)), 3)[..., None]; lu = L.mean(2)[..., None]; fo = nd.gaussian_filter(lu[..., 0], 40)[..., None]; L = L * (1 - bi) + bi * (lu * np.array([.98, 1., 1.05]) * np.clip(.55 + .5 * (lu > 1.7 * fo), 0, 1)); a = (np.power(np.clip(L, 0, 1), 1 / 2.2) * 255).astype(np.uint8); Image.fromarray(a).reduce(4).save(don + '/place_apercu.jpg', quality=90)
-    Image.fromarray(a).save(don + '/place_nette.png')  # suite : creer_relief_sol.py
+    M, T = mosaique(arch, don); L, hors, z, s, mq = eclaircir(M, don, dos); L = boucher(L, hors); V, eff = voitures(L, mq, z, s); np.save(cb.dq(don) + '/voitures_place.npy', V); L = boucher(L, eff); bi = nd.gaussian_filter(np.kron((mq[..., 1] > 120).astype(np.float32), np.ones((5, 5), np.float32)), 3)[..., None]; lu = L.mean(2)[..., None]; fo = nd.gaussian_filter(lu[..., 0], 40)[..., None]; L = L * (1 - bi) + bi * (lu * np.array([.98, 1., 1.05]) * np.clip(.55 + .5 * (lu > 1.7 * fo), 0, 1)); a = (np.power(np.clip(L, 0, 1), 1 / 2.2) * 255).astype(np.uint8); Image.fromarray(a).reduce(4).save(don + '/place_apercu.jpg', quality=90)
+    Image.fromarray(a).save(cb.dq(don) + '/place_nette.png')  # suite : creer_relief_sol.py
     H, W = a.shape[:2]; lots = []; N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; N *= np.where(N[:, 2:] < 0, -1, 1)
     for i in (0, 1):
         for j in (0, 1):
             x0, x1, y0, y1 = max(0, W // 2 * i - 6), min(W, W // 2 * (i + 1) + 6), max(0, H // 2 * j - 6), min(H, H // 2 * (j + 1) + 6); U = np.stack([((T[..., 0] - X0) * K - x0) / (x1 - x0), ((Y1 - T[..., 1]) * K - y0) / (y1 - y0)], -1); k = (U.max(1) > 0).all(1) & (U.min(1) < 1).all(1); l = cb.Lot(); l.ajouter(T[k].reshape(-1, 3), np.arange(k.sum() * 3), N[k].repeat(3, 0), (1, 1, 1), (0, 0, 1, 1), (8, 0, 0, 0), U[k].reshape(-1, 2)); lots.append((l, cb.jpeg(a[y0:y1, x0:x1], 87)))
-    cb.glb(dos + '/places.glb', lots)
+    cb.glb(dos + '/' + cb.nq('places.glb'), lots)
 if __name__ == '__main__': main(*sys.argv[1:4])

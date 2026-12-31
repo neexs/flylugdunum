@@ -177,6 +177,19 @@ def main(arch, fic, sortie):
             if not (X0 < q[0] < X1 and Y0 < q[1] < Y1): neuf.append(a); continue
             if not ex.getpixel((int((q[0] - X0) * 10), int((Y1 - q[1]) * 10))): neuf.append((a[0], (q[0], q[1], zr(q) - .16), *a[2:]))
         print(len(arbres) - len(neuf), 'arbres écartés des rampes et des rues'); arbres = neuf
+    import importlib
+    for q_ in [k for k in cb.QUARTIERS if k != 'bellecour']:  # autres quartiers refaits : posés sur le nouveau sol, hors chaussée et bassins
+        fz_ = cb.dq(os.path.dirname(fic), q_) + '/sol_place.npy'
+        if not os.path.exists(fz_): continue
+        pq = importlib.import_module('plan_' + q_); a0, b0, a1, b1 = cb.QUARTIERS[q_]['photo']; Z_, S_ = np.load(fz_), np.load(cb.dq(os.path.dirname(fic), q_) + '/sd_place.npy'); neuf = []; im_ = Image.new('L', (int((a1 - a0) * 5), int((b1 - b0) * 5))); [ImageDraw.Draw(im_).polygon([(x / 2, y / 2) for x, y in t], fill=1) for t in pq.BASSINS]; ba_ = np.asarray(im_)
+        for a in arbres:
+            q = a[1]
+            if not (a0 < q[0] < a1 and b0 < q[1] < b1): neuf.append(a); continue
+            k, l = min(Z_.shape[0] - 1, int((b1 - q[1]) * 5)), min(Z_.shape[1] - 1, int((q[0] - a0) * 5)); d_ = float(S_[k, l])
+            if ba_[k, l] or d_ > 1.6: continue
+            if d_ > -.6: gy_, gx_ = [float(v) for v in (S_[min(k + 3, Z_.shape[0] - 1), l] - S_[max(k - 3, 0), l], S_[k, min(l + 3, Z_.shape[1] - 1)] - S_[k, max(l - 3, 0)])]; n_ = math.hypot(gx_, gy_) + 1e-6; q = (q[0] - gx_ / n_ * (d_ + .8), q[1] + gy_ / n_ * (d_ + .8), q[2])
+            neuf.append((a[0], (q[0], q[1], float(Z_[k, l]) - .16), *a[2:]))
+        print(q_, ':', len(arbres) - len(neuf), 'arbres écartés'); arbres = neuf
     RH = np.random.default_rng(8)
     for a_, b_, la in HAIES:
         a_, b_ = [np.array([X0 + p_[0] / 10, Y1 - p_[1] / 10]) for p_ in (a_, b_)]; lo = np.linalg.norm(b_ - a_); u = (b_ - a_) / max(lo, .1); v = np.array([-u[1], u[0]]); rg = max(1, round(la / 1.25))

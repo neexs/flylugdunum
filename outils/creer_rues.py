@@ -184,6 +184,25 @@ def main(don, dos):
         la_ = [q[1][:2] for q in P if dz(q[1])] + [l[:2] for l in lam]
         for q in vus_:  # poteaux vus dans le relevé 3D mais absents de la carte
             if min(np.hypot(q[1][0] - l[0], q[1][1] - l[1]) for l in la_) > 19: P.append(('mat', *q[1:])); la_.append(q[1][:2])
+        import importlib
+        for q_ in [k for k in cb.QUARTIERS if k != 'bellecour']:  # autres quartiers refaits : lampadaires de la carte
+            if not os.path.exists(cb.dq(don, q_) + '/sd_place.npy'): continue
+            c0, e0, c1, e1 = cb.QUARTIERS[q_]['photo']; S2, Z2 = np.load(cb.dq(don, q_) + '/sd_place.npy'), np.load(cb.dq(don, q_) + '/sol_place.npy'); ici = lambda q: c0 + 1 < q[0] < c1 - 1 and e0 + 1 < q[1] < e1 - 1; anciens_ = [q for q in P if ici(q[1])]; P = [q for q in P if not ici(q[1])]; k_ = lambda q: (min(S2.shape[0] - 4, max(3, int((e1 - q[1]) * 5))), min(S2.shape[1] - 4, max(3, int((q[0] - c0) * 5)))); pos_ = []
+            def poser_(q, h):
+                q = np.array(q[:2], float)
+                for _ in range(10):
+                    k, l = k_(q); g = np.array([S2[k, l + 3] - S2[k, l - 3], S2[k - 3, l] - S2[k + 3, l]]); g = g / (np.linalg.norm(g) + 1e-6)
+                    if S2[k, l] <= -.7: break
+                    q = q - g * .4
+                k, l = k_(q); pos_.append(q)
+                if h <= 5: lam.append([*q, float(Z2[k, l]), 4.3])
+                else: P.append(('mat', (*q, float(Z2[k, l]) - .12), math.atan2(g[1], g[0])))
+            for o_ in importlib.import_module('plan_' + q_).carte(don)['objets']:
+                hh = float((o_.get('height') or o_.get('est_height') or '6').split()[0]); q = (c0 + o_['p'][0] / 10, e1 - o_['p'][1] / 10)
+                if o_.get('highway') == 'street_lamp' and hh > 2.5 and ici(q): poser_(q, hh)
+            for q in anciens_:
+                if not pos_ or min(np.hypot(*(np.array(q[1][:2]) - p_)) for p_ in pos_) > 19: poser_(q[1], 8)
+            print(q_, ':', len(pos_), 'lampadaires')
         toutes = P; np.save(don + '/lampes_carte.npy', np.array(lam)); print(len(lam), 'lampadaires de place,', sum(dz(q[1]) for q in P), 'mâts de rue')
     elif os.path.exists(fp):  # sur la place, les lampadaires sont des globes (creer_mobilier.py)
         from PIL import ImageDraw

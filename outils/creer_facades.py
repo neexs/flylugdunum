@@ -39,7 +39,8 @@ def reparer(a, k):
     Renvoie l'image, la part du bas reconstruite et une note de ressemblance (-1 : façade illisible)."""
     h, w = a.shape[:2]; a, mur = ombres(a, k)
     if h < 8.5 * k or w < 2.6 * k: return a, 0., 0., mur
-    D = 3; petite = lambda im: im[:im.shape[0] // D * D, :w // D * D].astype(np.float32).mean(2).reshape(im.shape[0] // D, D, w // D, D).mean((1, 3)); l = petite(a); c = nd.uniform_filter(a.astype(np.float32), (int(.5 * k), int(.5 * k), 1)); te = c / (c.mean(2, keepdims=True) + 1); tm = mur / mur.mean(); faux = (np.linalg.norm(te - tm, axis=2) > .24) & (c.mean(2) > 58) & (te[..., 0] > tm[0] + .10);  # tuiles : plus orangées que le mur, jamais une vitre sombre
+    D = 3; petite = lambda im: im[:im.shape[0] // D * D, :w // D * D].astype(np.float32).mean(2).reshape(im.shape[0] // D, D, w // D, D).mean((1, 3)); l = petite(a); c = nd.uniform_filter(a.astype(np.float32), (int(.5 * k), int(.5 * k), 1)); te = c / (c.mean(2, keepdims=True) + 1); tm = mur / mur.mean(); faux = (np.linalg.norm(te - tm, axis=2) > .24) & (c.mean(2) > 58) & (te[..., 0] > tm[0] + .10); vert = (te[..., 1] > tm[1] + .035) & (te[..., 1] > te[..., 0] + .015) & (te[..., 1] > te[..., 2] + .06) & (c.mean(2) > 30); faux |= nd.binary_dilation(nd.uniform_filter(vert.astype(np.float32), int(.7 * k)) > .30, iterations=int(.25 * k));  # feuillage devant le mur
+     # tuiles : plus orangées que le mur, jamais une vitre sombre
     B = max(1, round(w / (1.5 * k))); X = np.linspace(0, w, B + 1).astype(int)
     def ncc(y0, y1, n):
         """Ressemblance, travée par travée, entre la bande qui commence en y1 et celle de y0."""
@@ -155,7 +156,7 @@ def lecture(im, F, k, z0, W_, H_):
     return bm, hr, fil, pierre
 def _fen(j): return j[0], fenetres(j[1], j[2])
 def main(arch, don, dos):
-    PH = pickle.load(open(don + '/facades.pickle', 'rb')); jobs, G = {}, {}
+    PH = pickle.load(open(cb.dq(don) + '/facades.pickle', 'rb')); jobs, G = {}, {}
     for c, (genre, i, gr, n, p, fic, zb) in enumerate(PH):
         t, s = cb.axes(n); ab = np.stack([p[0][0] @ t, p[0][0] @ s], 1); G[c] = (t, s, ab.min(0)); jobs.setdefault(fic, []).append((c, genre, ab, p[0][1]))
     A, CACHE_ = {}, {}
@@ -279,9 +280,9 @@ def main(arch, don, dos):
                     toile = col if vif.mean() > .30 else BOIS[int(hz * 30) % 3]; h0, h1, e1 = b1 + .02, b1 - .62, 1.25; nn = s * 1.1 + n * .64; nn = nn / np.linalg.norm(nn); K = dict(lot=fers, col=toile); q4 = [[0, 0, la, 1], [la, 0, la, 1], [la, 1, la, 1], [0, 1, la, 1]]
                     face([(a0 - .1, h1), (a1 + .1, h1), (a1 + .1, h0), (a0 - .1, h0)], (e1, e1, .16, .16), nn, f4=q4, inf=(14, float(hz > .5), hz, 0), **K); face([(a0 - .1, h1 - .22), (a1 + .1, h1 - .22), (a1 + .1, h1), (a0 - .1, h1)], e1, n, f4=q4, inf=(14, float(hz > .5), hz, 0), **K); nst += 1
     print(nf, 'fenêtres creusées,', ns, 'garde-corps,', nbf, 'balcons filants,', nv, 'vitrines,', npo, 'portes cochères,', nst, 'stores,', npi, 'balustrades de pierre')
-    print(len(pl), 'planches'); cb.glb(dos + '/facades.glb', [(l, cb.jpeg(a, 88)) for l, a in zip(lots, pl)] + [(fers, None)]); im = Image.fromarray(pl[0]); d = ImageDraw.Draw(im)
+    print(len(pl), 'planches'); cb.glb(dos + '/' + cb.nq('facades.glb'), [(l, cb.jpeg(a, 88)) for l, a in zip(lots, pl)] + [(fers, None)]); im = Image.fromarray(pl[0]); d = ImageDraw.Draw(im)
     for c, (q, x, y, w, h, k) in pos.items():
         if q == 0 and PH[c][0] == 'mur':
             for a0, a1, b0, b1 in FEN[c]: d.rectangle([x + a0 * k, y + h - b1 * k, x + a1 * k, y + h - b0 * k], outline=(255, 0, 255), width=5)
-    im.reduce(3).save(don + '/planche.jpg', quality=88); Image.fromarray(pl[1]).reduce(3).save(don + '/planche2.jpg', quality=88)
+    im.reduce(3).save(cb.dq(don) + '/planche.jpg', quality=88); Image.fromarray(pl[-1]).reduce(3).save(cb.dq(don) + '/planche2.jpg', quality=88)
 if __name__ == '__main__': main(*sys.argv[1:4])

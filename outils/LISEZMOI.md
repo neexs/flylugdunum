@@ -40,3 +40,14 @@ Plan, carte et mobilier (décembre 2026) :
 - `rues_voisines()` lit `donnees/sd_ancien.npy`, copie du premier relevé automatique des rues.
 
 La démarche complète est dans [METHODE.md](../METHODE.md).
+
+## Autre quartier (exemple : rue de la République)
+
+Avec `QUARTIER=republique` dans l'environnement :
+
+1. `lire_osm.py REPONSE.json donnees/osm_republique.json`, puis la photo redressée : `python -c "import creer_place as c; c.mosaique(ARCHIVE, 'donnees')"` depuis `outils/`, et copie de `place_brute.png` en `place_nette.png` dans `donnees/republique/`.
+2. `plan_republique.py` à écrire à la main, puis `creer_relief_sol.py`, `references_rue.py`, `creer_relief_sol.py`.
+3. `convertir_batiments.py` (tous les quartiers à la fois), puis `creer_facades.py`.
+4. `mobilier_quartier.py`.
+
+Puis, sans `QUARTIER`, la chaîne commune : `creer_arbres.py`, `creer_rues.py`, `creer_sol.py sol`, `creer_chaussees.py`, et `compresser.py lyon-vol/batiments sol marquages murs_1 murs_2 toits places_republique bordures_republique facades_republique`.

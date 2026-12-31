@@ -4,6 +4,7 @@ donnees/*
 !donnees/arbres_ajoutes.json
 !donnees/routes.json
 !donnees/osm_bellecour.json
+!donnees/osm_republique.json
 # Modèles bruts, publiés en version compressée (.z) par outils/compresser.py
 lyon-vol/batiments/murs_*.glb
 lyon-vol/batiments/toits.glb
@@ -13,6 +14,9 @@ lyon-vol/batiments/marquages.glb
 lyon-vol/batiments/places.glb
 lyon-vol/batiments/facades.glb
 lyon-vol/batiments/bordures.glb
+lyon-vol/batiments/places_*.glb
+lyon-vol/batiments/facades_*.glb
+lyon-vol/batiments/bordures_*.glb
 # Local
 .claude/
 questions-test.md

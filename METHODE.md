@@ -31,7 +31,7 @@ Bellecour est le banc d'essai de Fly Lugdunum. Ce document rassemble les consign
 
 ## 3. Marche à suivre pour un quartier
 
-1. **Délimiter** la zone (`ZONE_PHOTO` et `ZONE_FACADES` dans `convertir_batiments.py`) et redresser la photo à 10 cm (`creer_place.py`).
+1. **Délimiter** la zone : ajouter le quartier à `QUARTIERS` dans `convertir_batiments.py`, et à `QUARTIERS` en tête de `lyon-vol/arbres.js`. Les scripts travaillent sur le quartier de la variable `QUARTIER` ; ses données vont dans `donnees/<quartier>/`.
 2. **Lire la carte récente** : une requête Overpass sur le cadre, puis `lire_osm.py`. Superposer la carte à la photo et noter ce qui a changé depuis 2018.
 3. **Tracer les bords de rue** dans un fichier `plan_<quartier>.py`, sur le modèle de `plan_bellecour.py` :
    - agrandir la photo 2 à 3 fois, avec une graduation en pixels ;
@@ -40,17 +40,20 @@ Bellecour est le banc d'essai de Fly Lugdunum. Ce document rassemble les consign
    - déclarer les terre-pleins à part, sinon le lissage les avale ;
    - pour les petites rues, `rues_voisines()` prend l'axe de la carte et une largeur constante.
 4. **Pistes cyclables** : murets, lignes, logos et sens, d'après la carte, puis la photo.
-5. **Sol réel** : `creer_relief_sol.py`, puis `references_rue.py`, puis à nouveau `creer_relief_sol.py`.
+5. **Sol réel** : copier `place_brute.png` en `place_nette.png` (sauf place à nettoyer, voir `creer_place.py`), `creer_relief_sol.py`, puis `references_rue.py`, puis à nouveau `creer_relief_sol.py`.
 6. **Marquages** : les passages et les lignes se calent seuls sur la photo. Relever à la main les BUS, vélos, flèches, damiers et zigzags.
 7. **Façades** : `creer_facades.py`, puis contrôle sur la planche.
 8. **Monuments** : un script dédié, comme `creer_pavillons.py`.
-9. **Mobilier** : `creer_mobilier.py` lit la carte et pose les modèles de `modeles_rue.py`. Compléter avec ce que montre la photo (barrières, potelets, terrasses).
+9. **Mobilier** : `mobilier_quartier.py` lit la carte et pose les modèles de `modeles_rue.py` ; il tend aussi les caténaires et remplit les bassins (`creer_mobilier.py` pour Bellecour). Compléter avec ce que montre la photo (barrières, potelets, terrasses).
 10. **Arbres, lampadaires et lumière** : `creer_arbres.py`, `creer_rues.py`, `creer_sol.py`, `creer_chaussees.py`.
 11. **Compresser, contrôler, faire valider**.
 
 ## 4. Ce qui marche
 
 - **Le bitume recousu.** On garde les pixels propres à leur place. Le reste est comblé avec des morceaux propres des mêmes rues, tournés dans le sens de la voie. Il faut ensuite renforcer le contraste (environ 2), car une photo aérienne est voilée.
+- **Le profil en travers.** Une rue dallée étroite est presque toute à l'ombre. On lit au soleil sa coupe réelle (caniveaux, bandes) tous les 10 cm, puis on l'étire sur sa longueur. Le jeu ajoute les joints des dalles.
+- **Emprunter à côté.** Quand le bitume propre manque, on reprend les morceaux relevés à Bellecour, même prise de vue, ramenés à la bonne exposition.
+- **Séparer les sols.** Chaque dallage a sa zone, ses morceaux et son sens de pose (`DALLES`, `PROFILS`), et la fontaine ou les arbres sont exclus (`EXCLUS`).
 - **Le grain ajouté en dessous de 10 cm.** La photo s'arrête là ; un bruit fin prend le relais de près.
 - **La peinture usée.** L'usure de chaque passage est mesurée sur la photo, même à l'ombre, par le contraste entre bandes et bitume. Un blanc pur fait faux.
 - **La superposition de contrôle.** Dessiner en rouge les tracés sur la photo montre tout de suite les erreurs.
@@ -67,14 +70,18 @@ Bellecour est le banc d'essai de Fly Lugdunum. Ce document rassemble les consign
 | Fissures, panneaux et taches calculés | Aspect artificiel | Ceux de la photo |
 | Passages placés à l'œil | Jusqu'à 5 m d'écart | Calage sur les bandes de la photo |
 | Façades et couleurs inventées | Rendu PS2, lieu méconnaissable | Photos de façades mises en relief |
+| Dalles recousues comme du bitume | Patchwork, motif répété en fermeture éclair, reflets de la fontaine recopiés | Profil en travers |
 | Lissage unique pour toutes les rues | Terre-pleins étroits effacés | Les déclarer dans `ILOTS` |
 | Tous les arbres lointains dans un seul modèle | 7,8 millions de triangles à chaque image, même hors champ | Un modèle par carré |
 | Façades qui projettent aussi des ombres | Coût élevé pour un effet invisible | Les murs suffisent |
+| Relevé 3D gardé là où une terrasse le cachait | Masses sombres au milieu de la rue | `effacer_releve()` dans `creer_chaussees.py` |
+| Caténaires avec ombre portée | Pointillés sur la chaussée | Fils dans un modèle à part, sans ombre |
 | Marquages posés trop bas | Bandes coupées par le sol | 5 cm au-dessus, découpés tous les 1,10 m |
 
 ## 6. Faits vérifiés sur Bellecour
 
 - Pas de ligne de trolleybus sur la carte à Bellecour au 31/12/2026, donc pas de câbles dans le jeu. À vérifier pour chaque quartier : ailleurs à Lyon, il y en a (clé `trolley_wire`).
+- Rue de la République : fils de trolleybus au nord de la rue Grenette. Données d'immeubles disponibles jusqu'à la rue Neuve, limite du 2e arrondissement.
 - Piste cyclable à sens unique de 2 m au nord de la place, à double sens de 3,5 m rue du Colonel-Chambonnet, bande cyclable au sud.
 - Le pavillon de l'office du tourisme a brûlé le 17 octobre 2026. Le jeu le montre intact, comme en 2018.
 
@@ -98,7 +105,7 @@ Bellecour est le banc d'essai de Fly Lugdunum. Ce document rassemble les consign
 
 ## 9. Ordre conseillé pour la suite
 
-1. Rue de la République et rue Victor-Hugo, qui touchent Bellecour.
+1. Rue Victor-Hugo, qui touche Bellecour (rue de la République : faite en local, à valider).
 2. Place des Jacobins, place des Célestins, quais de Saône et du Rhône.
 3. Place des Terreaux et Hôtel de Ville.
 4. Vieux Lyon et cathédrale Saint-Jean, puis Fourvière.

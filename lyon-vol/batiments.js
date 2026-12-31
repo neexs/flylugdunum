@@ -1,6 +1,6 @@
 // Bâtiments « propres » : murs plans de la maquette 2018, façades redessinées, toits en photo redressée.
 // Le photomaillage est découpé à leur emplacement, et reprend la main au loin.
-import { creerArbres } from './arbres.js';
+import { creerArbres, QUARTIERS } from './arbres.js';
 import { lireModele } from './leger.js';
 import { creerCache } from './allegement.js';
 import { uniformesMatieres, GLSL_MATIERES } from './matieres.js';
@@ -283,7 +283,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   // basePath distinct : CesiumJS s'en sert pour ne pas confondre les modèles dans son cache.
   const charger = async (url, brut = false) => C.Model.fromGltfAsync({ ...(brut ? { url } : { gltf: await lireModele(url + '.z'), basePath: url }), modelMatrix: enu, upAxis: C.Axis.Z, forwardAxis: C.Axis.X, customShader: shader, backFaceCulling: false, enablePick: false, shadows: url.includes('facades') ? C.ShadowMode.RECEIVE_ONLY : C.ShadowMode.ENABLED }) // les murs portent déjà l'ombre des façades
     .then((m) => new Promise((ok, ko) => { m.environmentMapManager.enabled = false; scene.primitives.add(m); etat.modeles.push(m); m.errorEvent.addEventListener(ko); m.readyEvent.addEventListener(ok); }));
-  const fini = Promise.all([arbres.pret, masque(), charger('batiments/murs_1.glb'), charger('batiments/murs_2.glb'), charger('batiments/toits.glb'), charger('batiments/facades.glb'), charger('batiments/tremies.glb', true), charger('batiments/pavillons.glb', true), charger('batiments/monuments.glb')])
+  const fini = Promise.all([arbres.pret, masque(), charger('batiments/murs_1.glb'), charger('batiments/murs_2.glb'), charger('batiments/toits.glb'), ...QUARTIERS.flatMap(({ s }) => [charger(`batiments/facades${s}.glb`), charger(`batiments/tremies${s}.glb`, true)]), charger('batiments/pavillons.glb', true), charger('batiments/monuments.glb')])
     .then(() => { etat.pret = true; maj(); })
     .catch((e) => { console.error('Bâtiments indisponibles', e); etat.modeles.forEach((m) => { m.show = false; }); });
   return { shaders: [shader, ...arbres.shaders], arbres, fini, get couvert() { return etat.couvert; }, get pret() { return etat.pret; }, get actif() { return etat.actif; }, set actif(x) { etat.actif = x; maj(); } };

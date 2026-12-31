@@ -1,0 +1,10 @@
+# Données sources volumineuses (voir outils/LISEZMOI.md)
+donnees/*
+!donnees/arbres.json
+!donnees/arbres_ajoutes.json
+!donnees/routes.json
+# Local
+.claude/
+questions-test.md
+__pycache__/
+*.pyc

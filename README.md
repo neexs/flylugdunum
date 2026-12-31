@@ -8,7 +8,7 @@ Survol de Lyon et Villeurbanne à l'échelle 1:1, à la troisième personne, dan
 
 ## Jouer
 
-**En ligne : <https://neexs.github.io/lyon-vol-libre/>** (ordinateur avec carte graphique dédiée ; compter environ 400 Mo de téléchargement pour une première partie, surtout la ville lointaine)
+**En ligne : <https://neexs.github.io/flylugdunum/>** (ordinateur avec carte graphique dédiée ; compter environ 400 Mo de téléchargement pour une première partie, surtout la ville lointaine)
 
 ### Sur son ordinateur
 

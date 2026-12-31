@@ -143,6 +143,11 @@ def main(don, dos):
         zone |= r; hh = np.percentile(t[y - 12:y + 13, x - 12:x + 13][r], 85); nom = 'van' if hh > 1.85 else 'suv' if hh > 1.45 and R.random() < .6 else ['citadine', 'berline', 'suv'][R.choice(3, p=[.5, .32, .18])]
         cx, cy = ((c - mn) / PAS).astype(int); sens = a if R.random() < .5 or dist < 1 else (a if a @ e * np.sign(np.cross(np.append(e, 0), np.append(p - S[i], 0))[2]) < 0 else -a)
         V.append((nom, int(R.choice(len(TEINTES), p=poids)) if nom != 'van' or R.random() < .4 else 0, (c[0], c[1], float(alt[cy, cx] + fond[cy, cx]) + .01), math.atan2(sens[1], sens[0]) + R.normal(0, .015)))
+    fp = don + '/voitures_place.npy'  # autour de Bellecour : véhicules relevés sur la photo du sol, à leur vraie couleur
+    if os.path.exists(fp):
+        a0, b0, a1, b1 = cb.ZONE_PHOTO; V = [v for v in V if not (a0 < v[2][0] < a1 and b0 < v[2][1] < b1)]; T_ = np.power(np.array([t for t, _ in TEINTES]), 1 / 2.2) * 255
+        for x, y, a, lo, la, *c in np.load(fp):
+            i, j = ((np.array([x, y]) - mn) / PAS).astype(int); V.append(('van' if lo > 4.95 else 'suv' if la > 1.95 else 'berline' if lo > 4.3 else 'citadine', int(np.argmin(((T_ - c) ** 2).sum(1))), (x, y, float(alt[j, i]) - .1), a))
     gros = np.isin(lab, np.nonzero((aire > 24) & (aire < 1100))[0][1:] if aire[0] else []); garde |= gros | pris
     # Poteaux : pics étroits et hauts, loin des murs
     fin = h - nd.grey_opening(h, size=(9, 9)); loin = nd.distance_transform_edt(g2 < 200) > 6; pot = lib & loin & (fin > 1.4); lp, n = nd.label(pot, np.ones((3, 3))); ap = np.bincount(lp.ravel()); mx = nd.maximum(h, lp, np.arange(n + 1)); ce = nd.center_of_mass(pot, lp, np.arange(1, n + 1)); P = []
@@ -160,6 +165,14 @@ def main(don, dos):
             if not (8 < y < H - 8 and 8 < x < W - 8) or not lib[y, x] or not loin[y, x] or garde[y - 3:y + 4, x - 3:x + 4].any() or arbre.query(p)[0] < 3.6 or h[y, x] > 1: continue
             if (T and T.query(p)[0] < 27) or (mis and min(np.hypot(*(p - q)) for q in mis[-900:]) < 28): continue
             mis.append(p); P.append(('mat', (p[0], p[1], float(alt[y, x] + fond[y, x])), math.atan2(-b[1], -b[0]))); break
+    fs = don + '/sd_place.npy'
+    if os.path.exists(fs):  # autour de Bellecour, aucun lampadaire sur la chaussée
+        import creer_relief_sol as rs
+        SD = rs.lecteur(np.load(fs)); dz = lambda q: a0 + 2 < q[0] < a1 - 2 and b0 + 2 < q[1] < b1 - 2; P = [(g_, (*rs.ecarter(q, SD, .7), q[2]), a_) if dz(q) else (g_, q, a_) for g_, q, a_ in P]
+    if os.path.exists(fp):  # sur la place, les lampadaires sont des globes (creer_mobilier.py)
+        from PIL import ImageDraw
+        po = Image.new('L', (W, H)); ImageDraw.Draw(po).polygon([tuple((np.array(q) - mn) / PAS) for q in ((-325, -338), (-60, -440), (-115, -612), (-425, -528))], fill=1); po = np.asarray(po); d_ = lambda q: bool(po[int((q[1][1] - mn[1]) / PAS), int((q[1][0] - mn[0]) / PAS)]); np.save(don + '/lampes_place.npy', np.array([q[1] for q in P if d_(q)])); toutes = P; P = [q for q in P if not d_(q)]
+    else: toutes = P
     print(len(V), 'voitures', {k: sum(v[0] == k for v in V) for k in VOITURES}, '|', vus, 'poteaux repérés,', len(mis), 'ajoutés')
     mod = {(k, c): voiture(k, TEINTES[c][0]) for k in VOITURES for c in range(len(TEINTES))}; mod.update({k: lampadaire(k) for k in ('mat', 'lanterne')}); print('triangles par voiture', len(mod[('berline', 0)][4]) // 3)
     T1, n1 = ecrire_modeles(dos + '/modeles.bin', mod); loinV = {}
@@ -172,6 +185,6 @@ def main(don, dos):
     for (i, j), G in cases.items(): ecrire_case(f'{dos}/objets/{i}_{j}.glb', '../modeles.bin', T1, n1, G)
     json.dump({'taille': CASE, 'cases': [[i, j] for i, j in cases]}, open(dos + '/objets.json', 'w'))
     garde = nd.binary_dilation(garde, np.ones((3, 3)), 2)[:H // 2 * 2, :W // 2 * 2].reshape(H // 2, 2, W // 2, 2).any((1, 3)); r = mq[..., 0]; r[:H // 2, :W // 2] = np.where(garde[:r.shape[0], :r.shape[1]] & (r[:H // 2, :W // 2] < 90), 95, r[:H // 2, :W // 2]); Image.fromarray(mq).save(dos + '/masque_rues.png', optimize=True)
-    np.save(don + '/lampes.npy', np.array([[*q[1], 8.1 if q[0] == 'mat' else 4.1] for q in P]))
+    np.save(don + '/lampes.npy', np.array([[*q[1], 8.1 if q[0] == 'mat' else 4.1] for q in toutes]))
     np.save(don + '/voitures.npy', np.array([[*v[2], v[3]] for v in V]))
 if __name__ == '__main__': main(*sys.argv[1:3])

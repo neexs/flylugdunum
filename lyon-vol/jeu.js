@@ -1,5 +1,6 @@
 import { creerHeros } from './heros.js';
 import { AMBIANCES, creerAmbiance } from './ambiances.js';
+import { PORTEE } from './batiments.js';
 import { allegerVille } from './allegement.js';
 import { installerRealisme, shaderVille } from './realisme.js';
 const C = window.Cesium;
@@ -76,12 +77,13 @@ async function chargerVille() {
   const nouveau = rendu.batiments;
   if (rendu.presDuDecor(j.lon, j.lat)) { attente = true; ville.maximumScreenSpaceError = 96; }
   nouveau.fini.then(() => {
-    if (nouveau.couvert) allege = allegerVille(ville, { enuInverse: rendu.enuInverse, couvert: nouveau.couvert, portee: 900, actif: () => nouveau.pret && nouveau.actif, camera: rendu.camera });
+    if (nouveau.couvert) allege = allegerVille(ville, { enuInverse: rendu.enuInverse, couvert: nouveau.couvert, portee: PORTEE - 200, actif: () => nouveau.pret && nouveau.actif, camera: rendu.camera });
     if (attente) { attente = false; ville.maximumScreenSpaceError = 16; }
   });
   ville.tileFailed.addEventListener((e) => { nbErreursTuiles++; if (nbErreursTuiles < 4) console.warn('Tuile en erreur', e.url, e.message); });
   ville.initialTilesLoaded.addEventListener(() => { villePrete = true; });
   ville.shadows = C.ShadowMode.DISABLED;
+  ville.environmentMapManager.enabled = false;
   scene.primitives.add(ville);
 }
 

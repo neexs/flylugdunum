@@ -155,6 +155,8 @@ def hasard(s, k=0): return int(hashlib.md5(f'{s}{k}'.encode()).hexdigest()[:6], 
 PALETTE = [(.80, .70, .55), (.83, .76, .64), (.78, .62, .50), (.74, .66, .56), (.80, .60, .44), (.76, .73, .67)]
 def lin(c): return np.power(np.clip(c, 0, 1), 2.2)
 
+ZONE_PHOTO = (-495, -680, 40, -245)  # Bellecour : façades sur rue et toits gardent leurs vraies photos (creer_facades.py)
+ZONE_FACADES = (-495, -680, 125, -190)  # un peu plus large : angles nord-est et bas de la rue de la République
 def main(arch, sortie):
     z = zipfile.ZipFile(arch); noms = z.namelist()
     fb = next(n for n in noms if n.endswith('.gml') and '_BATI_2018' in n); base = fb.rsplit('/', 1)[0] + '/'
@@ -191,6 +193,7 @@ def main(arch, sortie):
             if '01_STATUE' not in f: dr.polygon(px(p[0][0]), fill=100000 + m); da.polygon(px(p[0][0]), fill=float(z0))
     apres = np.bincount(np.asarray(occ).ravel().clip(0, len(bats) + 1), minlength=len(bats) + 2)
     double = {i for i in range(len(bats)) if avant[i + 1] and apres[i + 1] < 0.45 * avant[i + 1]}; print(len(double), 'immeubles déjà présents comme monuments, retirés')
+    double |= {i for i, b in enumerate(bats) if b['id'] in ('69382AN1', '69382AN2', '69382_PUBLIC4', '69382PUBLIC10')}  # pavillons et kiosques de Bellecour : voir creer_pavillons.py
     occ = np.asarray(occ); alt = np.asarray(alt)
     def qui(p):
         x, y = ((p[:2] - mn) / PAS_MASQUE).astype(int); return occ[y, x] if 0 <= x < W and 0 <= y < H else 0
@@ -262,6 +265,29 @@ def main(arch, sortie):
             m = m if m[2] > 0 else -m; h = v[0][2] - ((p[0] - v[0][0]) * m[0] + (p[1] - v[0][1]) * m[1]) / m[2]
             if r is None or h > r[0]: r = (h, m)
         return r
+    dossier = base  # « base » est réutilisé plus bas
+    PH = []; pxm = lambda p: float(np.sqrt(np.mean([np.sum(((p[0][1][a] - p[0][1][a - 1]) * TI[p[0][2]]) ** 2) / max(1e-6, np.sum((p[0][0][a] - p[0][0][a - 1]) ** 2)) for a in range(len(p[0][0]))])))
+    TI = {}
+    def reel(b): c = np.mean([p[0][0][:, :2].mean(0) for p in b['sols']], 0); return ZONE_FACADES[0] < c[0] < ZONE_FACADES[2] and ZONE_FACADES[1] < c[1] < ZONE_FACADES[3]
+    def taille_image(im):
+        if im not in TI: TI[im] = np.array(Image.open(io.BytesIO(z.read(dossier + im))).size, float)
+    fr = os.path.join(os.path.dirname(arch), '..', 'objets_rue.npz'); rue = np.load(fr)['rue'].copy() if os.path.exists(fr) else None; from scipy import ndimage as nd_
+    if rue is not None:  # rues piétonnes : axes de la BD TOPO élargis, limités à l'espace libre
+        im_ = Image.new('L', (rue.shape[1], rue.shape[0])); di_ = ImageDraw.Draw(im_)
+        for f_ in json.load(open(os.path.join(os.path.dirname(arch), '..', 'routes.json'), encoding='utf8'))['features']:
+            if f_['properties']['position_par_rapport_au_sol'] != '0' or f_['properties']['nature'] in ('Sentier', 'Escalier', 'Chemin'): continue
+            q_ = np.radians(np.array(f_['geometry']['coordinates'], float)); q_ = ((ecef(q_[:, 0], q_[:, 1], ORIG[2]) - O) @ ROT.T)[:, :2]; di_.line([tuple(v_) for v_ in (q_ - mn) / .5], fill=1, width=56)
+        h_, w_ = min(rue.shape[0], occ.shape[0]), min(rue.shape[1], occ.shape[1]); rue[:h_, :w_] |= (np.asarray(im_)[:h_, :w_] > 0) & (occ[:h_, :w_] == 0)
+    def sur_rue(b, F):
+        """La façade donne-t-elle sur une rue ou sur la place ? Sinon, la photo aérienne montre surtout le toit d'en face."""
+        ok = tot = 0
+        for q in F:
+            v = b['murs'][q['k']][0][0]; m = v.mean(0) + q['t'] * ((q['u0'] + q['u1']) / 2 - v.mean(0) @ q['t'])
+            for s in (-.35, 0, .35):
+                for d in (3, 5):
+                    c = m + q['t'] * s * (q['u1'] - q['u0']) + q['n'] * d; x, y = ((c[:2] - mn) / .5).astype(int); tot += 1
+                    ok += (-405 < c[0] < -50 and -590 < c[1] < -335 and qui(c) == 0) or (rue is not None and 0 <= y < rue.shape[0] and 0 <= x < rue.shape[1] and bool(rue[y, x]))
+        return ok > .6 * tot
     nf = nc = nb = nl = 0
     for i, b in enumerate(bats):
         if i in double: continue
@@ -270,7 +296,13 @@ def main(arch, sortie):
         vus = [coul[(i, q['k'])] for F in b['F'] for q in F if not q['mit'] and (i, q['k']) in coul]
         cb = np.median(vus, 0) if len(vus) else np.array(PALETTE[int(gr * 5.99)]); pal = np.array(PALETTE[int(hasard(b['id'], 1) * 5.99)])
         cb = cb / max(cb.max(), .05); cb = 0.55 * cb + 0.45 * pal / pal.max(); cb = cb.mean() + (cb - cb.mean()) * 0.8; cb = np.clip(cb * (0.70 + 0.16 * hasard(b['id'], 2)), 0, 1)
+        b['reel'] = reel(b)
         for F in b['F']:
+            if b['reel'] and not F[0]['mit'] and max(q['libre'] for q in F) > 7 and sur_rue(b, F):
+                ps = [b['murs'][q['k']] for q in F]
+                if all(p[0][1] is not None and p[0][2] and dossier + p[0][2] in ens for p in ps):
+                    for p in ps: taille_image(p[0][2])
+                    if min(pxm(p) for p in ps) > 9: PH += [('mur', i, gr, q['n'], b['murs'][q['k']], dossier + b['murs'][q['k']][0][2], min(x['zb'] for x in F)) for q in F]; nf += 1; continue
             u0 = min(q['u0'] for q in F); u1 = max(q['u1'] for q in F); zb = min(q['zb'] for q in F); mit = F[0]['mit']; n, t = F[0]['n'], F[0]['t']; W_ = u1 - u0
             tops = []
             for q in F:
@@ -335,6 +367,7 @@ def main(arch, sortie):
             if n[2] < 0: n = -n
             t, s = axes(n); v, tri = trianguler(p, n); ab = np.stack([v @ t, v @ s], 1); r = pos.get((i, k))
             if not len(tri): continue
+            if b['reel'] and p[0][1] is not None and p[0][2] and dossier + p[0][2] in ens: PH.append(('toit', i, gr, n, p, dossier + p[0][2], 0)); continue
             f4 = np.concatenate([ab - ab.min(0), np.full((len(v), 2), 1.)], 1)
             if r:
                 a, x, y, w, h = r; m = phot[(i, k)].reshape(-1, 3).mean(0) / 255; tuile = m[0] - m[2] > 0.10 and n[2] < 0.985
@@ -344,6 +377,7 @@ def main(arch, sortie):
     print(nf, 'façades avec fenêtres,', nc, 'cheminées,', nb, 'balcons,', nl, 'lucarnes')
     m2 = Lot(); cu = np.cumsum([0] + [len(v) for v in murs.v]); k = int(np.searchsorted(cu, murs.n / 2)); d = int(cu[k]); m2.v, m2.i, m2.n = murs.v[k:], [i - d for i in murs.i[k:]], murs.n - d; murs.v, murs.i, murs.n = murs.v[:k], murs.i[:k], d
     glb(sortie + '/murs_1.glb', [(murs, None)]); glb(sortie + '/murs_2.glb', [(m2, None)]); glb(sortie + '/toits.glb', [(l, jpeg(a)) for l, a in zip(toits, pl)])  # deux fichiers : GitHub refuse plus de 100 Mo
+    pickle.dump(PH, open(os.path.join(os.path.dirname(arch), '..', 'facades.pickle'), 'wb')); print(sum(x[0] == 'mur' for x in PH), 'murs et', sum(x[0] == 'toit' for x in PH), 'toits en vraie photo')
     # Monuments : leurs propres photos
     par = {}
     for f, ps in mon:

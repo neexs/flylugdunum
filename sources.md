@@ -14,6 +14,19 @@ Vérifié le 28/12/2026. « LO 2.0 » = Licence Ouverte / Open Licence 2.0 d'Eta
 | [CesiumJS 1.148.1](https://www.npmjs.com/package/cesium/v/1.148.1) | Cesium | Apache 2.0 | Affichage de la ville |
 | [Three.js 0.188.0](https://www.npmjs.com/package/three/v/0.188.0) | Auteurs de Three.js | MIT | Affichage du personnage |
 
+Matières photographiées, licence CC0 (usage libre, sans obligation de citer), téléchargées le 31/12/2026 :
+
+| Matière | Source | Usage |
+|---|---|---|
+| [asphalt_02](https://polyhaven.com/a/asphalt_02), [asphalt_04](https://polyhaven.com/a/asphalt_04) | Poly Haven | Chaussée et trottoirs |
+| [gravel_floor](https://polyhaven.com/a/gravel_floor) | Poly Haven | Sol de la place Bellecour |
+| [plaster_grey_04](https://polyhaven.com/a/plaster_grey_04), [sandstone_blocks_08](https://polyhaven.com/a/sandstone_blocks_08) | Poly Haven | Enduits et pierre des rez-de-chaussée |
+| [clay_roof_tiles_02](https://polyhaven.com/a/clay_roof_tiles_02), [roof_slates_03](https://polyhaven.com/a/roof_slates_03) | Poly Haven | Tuiles et ardoises |
+| [japanese_sycamore](https://polyhaven.com/a/japanese_sycamore) | Poly Haven | Écorce des arbres |
+| [LeafSet024](https://ambientcg.com/view?id=LeafSet024), [LeafSet025](https://ambientcg.com/view?id=LeafSet025) | ambientCG | Feuilles des arbres |
+
+Pavillons de la place Bellecour : emprises de la maquette 2018, proportions et décor observés sur les photos de [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Office_du_tourisme_de_Lyon) (aucune photo reprise dans le jeu). Histoire : [LyonMag](https://www.lyonmag.com/article/154437/le-pavillon-de-bellecour-a-lyon-174-ans-d-histoire-partis-en-fumee), [Office du tourisme](https://www.visiterlyon.com/decouvrir/sites-et-monuments/sites-et-monuments-remarquables/les-pavillons-de-la-place-bellecour).
+
 Accès techniques :
 
 - Photomaillage : `https://data.grandlyon.com/files/grandlyon/2023/mesh/tileset.json`
@@ -34,6 +47,8 @@ Créés pour le projet, sans source extérieure : dessin des façades (fenêtres
 | [Orthophotographie 2023](https://www.data.gouv.fr/datasets/orthophotographie-2023-de-la-metropole-de-lyon) | Métropole de Lyon | LO 2.0 | Sol vu du ciel à 5 cm par pixel |
 
 ## Écartée
+
+- **Modèles 3D de la place Bellecour** (recherche du 31/12/2026) : rien d'exploitable après 2024. [« Bellecour Réaliste »](https://sketchfab.com/3d-models/bellecour-realiste-816e0026d0fb4f8fa84ddbc87aa8e193) et [« Bellecour Vide Réaliste »](https://sketchfab.com/3d-models/bellecour-vide-realiste-9069268403b742cdaf428b57ea5232e5) (2025) montrent une chambre. [« Place Bellecour, Lyon »](https://sketchfab.com/3d-models/place-bellecour-lyon-f979f8e25dbb42f280fe3e72574cce7c) (2015, CC BY) se limite à des volumes sans texture. Le photomaillage de la Métropole n'a pas de version après 2023.
 
 - **Google Photorealistic 3D Tiles** : indisponible pour les nouveaux projets facturés dans l'Espace économique européen ([page Google](https://developers.google.com/maps/comms/eea/map-tiles)).
 

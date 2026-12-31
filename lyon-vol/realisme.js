@@ -15,6 +15,9 @@ const nb = { uHalo: 1, uDisque: 1, uSat: 1.14, uDeb: 0, uCouv: 0, uOmbNu: 0.17, 
 
 const COMMUN = `
 float hach(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+// Place Bellecour : toujours refaite, car le relevé de 2023 y montre un chantier.
+bool surPlace(vec2 p) { vec2 q = p - vec2(-232.0, -478.0); return abs(dot(q, vec2(0.927, -0.375))) < 146.0 && abs(dot(q, vec2(0.375, 0.927))) < 92.0; }
+float limite(vec2 p, float h) { return surPlace(p) ? 1100.0 - 160.0 * h : ${PORTEE.toFixed(1)} - ${Math.min(160, PORTEE * 0.3).toFixed(1)} * h; }
 float bruit(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hach(i), hach(i + vec2(1, 0)), f.x), mix(hach(i + vec2(0, 1)), hach(i + vec2(1, 1)), f.x), f.y);
@@ -281,7 +284,7 @@ float vagues(vec2 p) {
 }
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   vec3 pe = fsInput.attributes.positionEC, p = uCam + uRot * pe, v = normalize(uRot * pe);
-  if (uCoupe > 0.5 && length(pe) < ${PORTEE}.0 - 160.0 * hach(gl_FragCoord.xy)) { // place aux bâtiments redessinés
+  if (uCoupe > 0.5 && length(pe) < limite(p.xy, hach(gl_FragCoord.xy))) { // place aux bâtiments redessinés
     vec2 k = (p.xy - uZone.xy) / uZone.zw;
     if (all(greaterThan(k, vec2(0.0))) && all(lessThan(k, vec2(1.0)))) {
       vec3 q = texture(uMasque, k).rgb;

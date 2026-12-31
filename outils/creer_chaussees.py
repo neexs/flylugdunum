@@ -60,6 +60,13 @@ def main(don, dos):
     zone = sol & ((sd > -5) | ((sd > -9) & (db < 4.5))); pieton = sol & ~zone & (np.asarray(pi) > 0) & (db < 9); pieton |= sol & (nd.gaussian_filter((np.asarray(pi) > 0).astype(np.float32), 5) > .5) & (sd < -5) & (db < 14)
     G = np.where(zone, np.clip(128 + sd * 16, 34, 255), 0); G = np.where(pieton, 16, G)
     for _ in range(6): G = np.where(bat & (G == 0), nd.maximum_filter(G, 3), G)  # jusqu'au pied des façades
+    ip = [int(round((cb.ZONE_PHOTO[a] - mn[a % 2]) / P)) for a in range(4)]; plan = G.copy()
+    photo_ = np.zeros(G.shape, bool)
+    if os.path.exists(don + '/place_brute.png'):  # vraie photo sur la place, ses abords et les rues au soleil ; dessin dans les ruelles à l'ombre
+        b = np.asarray(Image.open(don + '/place_brute.png')).astype(np.float32).mean(2); h_, w_ = ip[3] - ip[1], ip[2] - ip[0]; b = np.asarray(Image.fromarray(b).resize((w_, h_), Image.BOX))[::-1]; ru = plan[ip[1]:ip[3], ip[0]:ip[2]] > 34
+        cl = nd.gaussian_filter(b * ru, 9) / (nd.gaussian_filter(ru.astype(np.float32), 9) + 1e-3) > 84; po = Image.new('L', (w_, h_)); ImageDraw.Draw(po).polygon([((x - cb.ZONE_PHOTO[0]) / P, (y - cb.ZONE_PHOTO[1]) / P) for x, y in ((-319, -345), (-71, -445), (-123, -605), (-415, -525))], fill=255)
+        lum = lambda m, k=10: nd.gaussian_filter(m.astype(np.float32), k); ph = ((nd.distance_transform_edt(np.asarray(po) == 0) * P < 17) | cl) & ru; pr = lum(ru); ph = np.where(pr > .02, lum(ph) / (pr + 1e-4) > .5, True) | (np.asarray(po) > 0); photo_[ip[1]:ip[3], ip[0]:ip[2]] = ph; G[photo_] = 0
+    np.save(don + '/plan_rues.npy', plan[ip[1]:ip[3], ip[0]:ip[2]].astype(np.uint8)); reel = lambda o: bool(photo_[min(H - 1, max(0, int((o[1] - mn[1]) / P))), min(W - 1, max(0, int((o[0] - mn[0]) / P)))])
     mq[..., 1] = G.astype(np.uint8); Image.fromarray(mq).save(dos + '/masque.png', optimize=True); print('chaussée', round((sol & (sd > 0)).sum() * P * P / 1e4, 1), 'ha, trottoirs', round((zone & (sd <= 0)).sum() * P * P / 1e4, 1), 'ha, piéton', round(pieton.sum() * P * P / 1e4, 1), 'ha')
     # Altitude exacte sur les triangles du sol
     T = lire_sol(dos); idt = Image.new('I', (W * 2, H * 2)); di = ImageDraw.Draw(idt); q = (T[:, :, :2] - mn) / P * 2
@@ -70,6 +77,7 @@ def main(don, dos):
         return None if t < 0 else T[t, 0, 2] - (a[0] - T[t, 0, 0]) * N[t, 0] - (a[1] - T[t, 0, 1]) * N[t, 1]
     V, C = [], []; sds = np.where(sol, sd, -9); SD = lambda a: float(lire(sds, np.asarray(a)[None], -9)[0]); R_ = np.random.default_rng(5)
     def quad(o, u, v, L, l, us):
+        if reel(o): return
         c = [o + u * L / 2 * a + v * l / 2 * b for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; z = [alt(a) for a in c]
         if None in z or max(z) - min(z) > .5: return
         V.append([(*a, h + .035) for a, h in zip(c, z)]); C.append([(us, L, l)] * 4)

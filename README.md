@@ -4,13 +4,15 @@ Survol de Lyon et Villeurbanne à l'échelle 1:1, à la troisième personne, dan
 
 ![Une rue près de Bellecour un soir de pluie](captures/rue-soir-pluie.jpg)
 
-![La place Bellecour en plein jour](captures/bellecour-jour.jpg)
+![Le pavillon de l'office du tourisme, place Bellecour](captures/pavillon-tourisme.jpg)
 
-**État : prototype.** La Presqu'île (Lyon 2e) a été redessinée : immeubles, sol, arbres, voitures et lampadaires. Le reste de la ville affiche le photomaillage de la Métropole.
+![Le carrefour du métro Bellecour](captures/carrefour-bellecour.jpg)
+
+**État : prototype.** La Presqu'île (Lyon 2e) a été redessinée : immeubles, sol, arbres, voitures et lampadaires. La place Bellecour et ses abords vont plus loin : vraies photos de façades mises en relief, pavillons modélisés, matières photographiées. Le reste de la ville affiche le photomaillage de la Métropole.
 
 ## Jouer
 
-**En ligne : <https://neexs.github.io/flylugdunum/>** (ordinateur avec carte graphique dédiée ; compter environ 200 Mo au premier chargement, davantage en explorant la ville)
+**En ligne : <https://neexs.github.io/flylugdunum/>** (ordinateur avec carte graphique dédiée ; compter environ 250 Mo au premier chargement, davantage en explorant la ville)
 
 ### Sur son ordinateur
 
@@ -43,8 +45,10 @@ Sur un autre système : `python lyon-vol/serveur.py`, puis ouvrir <http://localh
 
 - Pas de ray tracing : les reflets ne montrent que ce qui est déjà à l'écran.
 - Marquages, bordures et passages piétons sont déduits du tracé des rues : ils ne sont pas exacts partout.
+- Bellecour est représentée telle qu'en 2018. Le pavillon de l'office du tourisme, détruit par un incendie le 17 octobre 2026, y est donc intact.
+- Autour de Bellecour, les vitrines, leur contenu et les étages cachés sur les photos aériennes sont reconstitués.
 - Façades, balcons, modèles et couleurs des voitures sont inventés ; les positions viennent des données publiques.
 
 ## Données
 
-Photomaillage 3D 2023, maquette 3D 2018 et arbres : Métropole de Lyon. Eau et routes : IGN, BD TOPO. Données sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/).
+Photomaillage 3D 2023, maquette 3D 2018 et arbres : Métropole de Lyon. Eau et routes : IGN, BD TOPO. Données sous [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). Matières : Poly Haven et ambientCG (CC0).

@@ -3,14 +3,16 @@
 import { creerArbres } from './arbres.js';
 import { lireModele } from './leger.js';
 import { creerCache } from './allegement.js';
+import { uniformesMatieres, GLSL_MATIERES } from './matieres.js';
 const C = window.Cesium;
-export const PORTEE = 1100; // mètres, au-delà : photomaillage
+// Distance en mètres au-delà de laquelle le relevé 3D de 2023 reprend la main ; ?portee=1100 pour comparer.
+export const PORTEE = Math.max(60, +(new URLSearchParams(location.search).get('portee') ?? 1100) || 1100);
 
 export function creerBatiments(scene, enu, { commun, uniformes, shaderVille }) {
   const shader = new C.CustomShader({
     lightingModel: C.LightingModel.UNLIT,
-    uniforms: uniformes(),
-    fragmentShaderText: commun + `
+    uniforms: { ...uniformes(), ...uniformesMatieres(['enduit', 'pierre', 'ardoise', 'tuile']) },
+    fragmentShaderText: commun + GLSL_MATIERES + `
 float bande(float x, float demi, float px) { return clamp((demi - abs(x)) / px + 0.5, 0.0, 1.0); }
 float cadre(vec2 p, vec2 demi, vec2 px) { return bande(p.x, demi.x, px.x) * bande(p.y, demi.y, px.y); }
 vec3 lin(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }
@@ -24,11 +26,25 @@ vec3 vitre(vec3 v, vec3 n, float alea, vec2 q) {
   if (alea > 0.62) dedans = mix(vec3(0.30, 0.28, 0.24), dedans, 0.35 + 0.65 * smoothstep(0.10, 0.34, abs(q.x))); // rideaux
   return mix(dedans, refl, clamp(fr, 0.0, 0.9));
 }
+// Intérieur de boutique : on suit le regard jusqu'au mur, au sol ou au plafond d'une pièce fictive.
+vec3 boutique(vec2 q, vec2 dim, vec3 v, vec3 n, float a) {
+  vec3 t = normalize(vec3(-n.y, n.x, 0.0)), d = vec3(dot(v, t), v.z, max(-dot(v, n), 0.05)); float prof = 3.2 + 2.0 * hach(vec2(a, 21.0));
+  float tx = (d.x > 0.0 ? dim.x + 0.4 - q.x : -0.4 - q.x) / (abs(d.x) < 1e-3 ? 1e-3 : d.x), ty = (d.y > 0.0 ? dim.y + 0.25 - q.y : -0.05 - q.y) / (abs(d.y) < 1e-3 ? 1e-3 : d.y), tz = prof / d.z, k = min(tx, min(ty, tz));
+  vec3 h = vec3(q, 0.0) + d * k; vec3 mur = mix(vec3(0.52, 0.46, 0.37), vec3(0.30, 0.33, 0.32), step(0.6, hach(vec2(a, 22.0)))), c;
+  if (k == ty) c = d.y > 0.0 ? vec3(0.62, 0.60, 0.55) * (0.8 + 1.6 * smoothstep(0.16, 0.10, length(fract(h.xz * 0.8) - 0.5))) : vec3(0.16, 0.10, 0.06) * (0.8 + 0.4 * step(0.5, fract(h.x * 5.0)));
+  else { // étagères garnies
+    vec2 e = vec2(k == tz ? h.x : h.z + 3.0, h.y); vec2 r = vec2(e.x / 0.22, e.y / 0.42), id = floor(r), f = fract(r); float o = hach(id + a * 91.0);
+    vec3 obj = 0.03 + 0.26 * vec3(hach(id + 3.0), hach(id + 5.0), hach(id + 8.0)); obj = mix(obj, vec3(dot(obj, vec3(0.33))), 0.62);
+    c = mix(mur, obj, step(f.y, 0.25 + 0.55 * o) * step(0.10, f.x) * step(o, 0.86) * step(0.35, e.y) * step(e.y, 2.3)); c = mix(c, vec3(0.20, 0.14, 0.09), step(0.93, f.y) * step(e.y, 2.4));
+  }
+  float dev = smoothstep(0.75, 0.0, abs(h.z - 0.5)); // présentoirs près de la vitre
+  return c * (0.42 + 0.45 * exp(-h.z * 0.18)) + 0.02 * dev;
+}
 vec3 feu = vec3(0.0); // lumière propre : fenêtres et vitrines
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   vec3 pe = fsInput.attributes.positionEC, p = uCam + uRot * pe, v = normalize(uRot * pe);
   float dist = length(pe);
-  if (dist > ${PORTEE}.0 - 160.0 * hach(gl_FragCoord.xy)) discard;
+  if (dist > limite(p.xy, hach(gl_FragCoord.xy))) discard;
   vec3 n = normalize(uRot * fsInput.attributes.normalEC);
   if (dot(n, v) > 0.0) n = -n;
   vec4 f = fsInput.attributes.facade, info = fsInput.attributes.info;
@@ -62,7 +78,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
       mur = mix(mur * (1.0 + 0.12 * cadre(r - vec2(0.7, 0.2), vec2(0.38, 0.51), px) * step(a, 0.085)), vec3(0.03, 0.035, 0.04), jour);
       mur *= 1.0 - 0.25 * bande(H - h - 0.12, 0.05, px.y);
     }
-    c = mur;
+    if (genre == 1) c = mix(mur, vec3(0.50, 0.44, 0.355) * dot(mur, vec3(0.333)) / 0.40, 0.55); else c = mur; // pignons moins gris
     if (genre == 0) {
       info.y = floor(info.y + 0.5);
       float rdc = H > 7.0 ? (moderne ? 3.3 : 4.1) : H / max(info.y, 1.0);
@@ -157,6 +173,53 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
       c *= 1.0 + fin * (0.30 * (smoothstep(0.0, 0.25, r) - 0.85) + 0.22 * (sin(co * 6.2832) * 0.5));
       c *= 1.0 + fin * 0.25 * (hach(floor(vec2(f.x / 0.21, f.y / 0.34))) - 0.5);
     } else c *= 1.0 + fin * 0.12 * (bruit(f.xy * 6.0) - 0.5);
+  } else if (genre == 10) { // vraie façade en photo : on garde ses couleurs, on ajoute vitres et soir
+    float l = dot(c, vec3(0.3, 0.59, 0.11)), pres = 1.0 - smoothstep(6.0, 45.0, dist);
+    bool rdc = f.z > 1.5 && f.y < f.z; float baie = rdc ? 0.0 : smoothstep(0.050, 0.012, l) * step(1.0, f.y) * step(f.y, 4.5);
+    if (rdc) { // rez-de-chaussée en pierre de taille, à la teinte de l'immeuble
+      vec2 uv = vec2(f.x, f.y) / 2.6; vec3 pn = droitN(u_pierre_n, uv); c = mix(vec3(0.44, 0.385, 0.30), c, 0.22) * droitD(u_pierre_d, uv) * (0.86 + 0.2 * pn.z) * mix(0.62, 1.0, smoothstep(0.0, 1.1, f.y + bruit(vec2(f.x * 1.7, 3.0)) * 0.7 - 0.35));
+    }
+    vec3 r = reflect(v, n); c += baie * lin(ciel(r)) * (0.012 + 0.32 * pow(1.0 - max(dot(-v, n), 0.0), 4.0));
+    c *= 1.0 + pres * 0.14 * (bruit(vec2(f.x, f.y) * 24.0) - 0.5);
+    vec2 k = floor(vec2(f.x / 2.6, f.y / 3.7)); float a = hach(k + floor(info.z * 900.0));
+    if (f.z < 1.5) feu = uNuit * step(f.y, 4.4) * step(a, 0.7) * smoothstep(0.040, 0.010, l) * feuFenetre(hach(k + 9.0)) * 0.62;
+  } else if (genre == 12) { // fenêtre creusée : nette de près, photo de loin
+    vec2 px = max(fwidth(f.xy), vec2(0.003)), q = f.xy - f.zw * 0.5, demi = f.zw * 0.5; float a = info.z, prox = 1.0 - smoothstep(35.0, 95.0, dist); vec3 ph = c;
+    float ton = dot(ph, vec3(0.333)); vec3 bois = mix(vec3(0.56, 0.54, 0.49), vec3(0.30, 0.30, 0.28), step(0.75, hach(vec2(a, 3.0))));
+    vec3 net;
+    if (info.y > 0.5) { // volets ou jalousies baissés, à la teinte de la photo
+      float s = abs(fract(f.y / 0.062) - 0.5) * 2.0; net = ph * (0.80 + 0.32 * smoothstep(0.15, 0.85, s) * clamp(1.4 - px.y * 14.0, 0.0, 1.0)) * (1.0 - 0.45 * bande(q.x, 0.012, px.x));
+    } else {
+      vec2 g = q; float traverse = demi.y * 0.45;
+      net = vitre(v, n, a, g); net = mix(net, ph * 1.3, 0.22);
+      // Lambrequin et jalousie remontée en haut de la baie, rideaux clairs derrière la vitre
+      float rid = step(0.45, hach(vec2(a, 7.0))) * smoothstep(demi.x * 0.35, demi.x * 0.75, abs(q.x)); net = mix(net, vec3(0.42, 0.40, 0.36) * (0.8 + 0.2 * sin(q.x * 60.0)), rid * 0.55);
+      float m = max(1.0 - bande(abs(q.x) - demi.x * 0.5, demi.x * 0.5 - 0.045, px.x), 1.0 - bande(q.y, demi.y - 0.05, px.y)); m = max(m, max(bande(q.y - traverse, 0.026, px.y), demi.y > 0.8 ? bande(q.y + demi.y * 0.25, 0.016, px.y) : 0.0));
+      feu = uNuit * step(hach(vec2(a, 6.0)), info.w > 0.5 ? 0.75 : 0.42) * feuFenetre(hach(vec2(a, 8.0))) * 0.95 * (1.0 - m) * (0.6 + 0.4 * bruit(q * 3.0 + a * 50.0));
+      net = mix(net, bois, m);
+    }
+    c = mix(ph, net, prox); feu *= mix(0.85, 1.0, prox);
+    ombre *= mix(0.55, 1.0, smoothstep(0.0, 0.35, f.w - f.y)) * mix(0.75, 1.0, smoothstep(0.0, 0.16, min(f.x, f.z - f.x)));
+  } else if (genre == 13) { // devanture : cadre de bois peint, vitres et intérieur
+    vec2 px = max(fwidth(f.xy), vec2(0.003)), q = f.xy, dim = f.zw; float a = info.z, nb = max(1.0, floor(dim.x / 1.25 + 0.5)), lt = dim.x / nb, it = floor(q.x / lt), x = q.x - (it + 0.5) * lt; bool porte = it == floor(hach(vec2(a, 4.0)) * nb);
+    float bas = porte ? 0.10 : 0.46, imposte = dim.y - 0.48; vec3 bois = c * (0.85 + 0.25 * bruit(vec2(q.x * 4.0, q.y * 0.9))) * (0.9 + 0.14 * bruit(q * 30.0));
+    float m = 1.0 - bande(x, lt * 0.5 - (porte ? 0.075 : 0.035), px.x); m = max(m, max(1.0 - bande(q.y - (bas + dim.y - 0.06) * 0.5, (dim.y - 0.06 - bas) * 0.5, px.y), bande(q.y - imposte, 0.035, px.y)));
+    vec3 g = boutique(q, dim, v, n, info.y), nn = normalize(n + (vec3(hach(vec2(a, it)), hach(vec2(a, it + 9.0)), 0.5) - 0.5) * 0.02), r = reflect(v, nn); float fr = 0.05 + 0.95 * pow(1.0 - max(dot(-v, nn), 0.0), 5.0);
+    vec3 refl = mix(vec3(0.17, 0.155, 0.13) * uLum, lin(ciel(r)), smoothstep(0.02, 0.35, r.z)); bool ouverte = hach(vec2(info.y, 31.0)) < 0.80;
+    if (!porte && q.y < bas) { vec2 pa = abs(vec2(x, q.y - bas * 0.5)) - vec2(lt * 0.5 - 0.13, bas * 0.5 - 0.09); bois *= 1.0 - 0.45 * bande(max(pa.x, pa.y), 0.012, px.x); }
+    feu = ouverte ? uNuit * g * vec3(1.0, 0.74, 0.44) * 1.05 * (1.0 - m) : vec3(0.0);
+    c = mix(g * mix(0.30, 0.05, uNuit) * (1.0 - fr) + refl * (fr + 0.06), bois, m); ombre *= mix(0.60, 1.0, smoothstep(0.0, 0.5, dim.y - q.y));
+    if (porte) c = mix(c, vec3(0.35, 0.28, 0.14), cadre(vec2(x - lt * 0.5 + 0.14, q.y - 1.05), vec2(0.014, 0.16), px));
+  } else if (genre == 14) { // store en toile
+    float raie = info.y > 0.5 ? step(0.5, fract(f.x / 0.36)) : 0.0; c = mix(c, vec3(0.62, 0.59, 0.52), raie) * (0.86 + 0.14 * sin(f.x * 17.0)) * (0.92 + 0.14 * bruit(f.xy * vec2(40.0, 30.0))); c *= mix(0.78, 1.0, f.y);
+    feu = uNuit * c * vec3(1.0, 0.7, 0.4) * 0.22;
+  } else if (genre == 16) { // porte cochère : deux vantaux à panneaux sous un arc
+    vec2 px = max(fwidth(f.xy), vec2(0.003)), q = vec2(f.x - f.z * 0.5, f.y); float R = f.z * 0.5, na = f.w - R * 0.55; vec2 e = vec2(q.x, max(q.y - na, 0.0) / 0.55); float arc = clamp((R - length(e)) / px.x + 0.5, 0.0, 1.0);
+    vec2 pa = vec2(abs(abs(q.x) - R * 0.5), abs(fract((q.y - 0.15) / 1.05) - 0.5) * 1.05) - vec2(R * 0.5 - 0.16, 0.38); float mo = max(pa.x, pa.y);
+    vec3 b = c * (0.75 + 0.4 * bruit(vec2(q.x * 22.0, q.y * 1.6))); b *= 1.0 - 0.55 * bande(mo, 0.018, px.x) + 0.25 * bande(mo + 0.045, 0.02, px.x); b *= 1.0 - 0.8 * bande(q.x, 0.010, px.x); b = mix(b, vec3(0.36, 0.28, 0.12), smoothstep(0.055, 0.045, length(vec2(abs(q.x) - 0.12, q.y - 1.15))));
+    c = mix(vec3(0.42, 0.37, 0.29) * droitD(u_pierre_d, f.xy / 1.3), b, arc); ombre *= mix(0.45, 1.0, smoothstep(0.0, 0.7, f.w - f.y));
+  } else if (genre == 11) { // vrai toit en photo
+    c *= 1.0 + (1.0 - smoothstep(10.0, 70.0, dist)) * 0.16 * (bruit(f.xy * 9.0) - 0.5);
   } else if (genre == 8) { // garde-corps de balcon
     vec2 px = max(fwidth(f.xy), vec2(0.003));
     // De loin, on espace et on épaissit les barreaux pour qu'ils restent nets sans grésiller.
@@ -176,11 +239,26 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
     c *= 0.88 + 0.24 * bruit(f.xy * 3.0 + info.z * 70.0);
     c *= mix(0.62, 1.0, smoothstep(0.0, 0.8, f.w - f.y));
   }
+  // Matière réelle, à l'échelle du mètre, et son relief
+  float atm = 1.0 - smoothstep(35.0, 150.0, dist);
+  if (atm > 0.01 && (genre <= 4 || genre == 18 || (genre == 10 && !(f.z > 1.5 && f.y < f.z)) || genre == 11)) {
+    vec3 tt = abs(n.z) > 0.95 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(-n.y, n.x, 0.0)), bb = cross(n, tt), dm, nm; float forceN = 0.7;
+    if (genre == 2 || genre == 11) {
+      bool ard = genre == 11 ? c.r < c.g * 1.22 : info.y < 0.5; vec2 uv = vec2(dot(p, tt), dot(p, bb));
+      if (ard) { dm = droitD(u_ardoise_d, uv / 2.4); nm = droitN(u_ardoise_n, uv / 2.4); } else { dm = droitD(u_tuile_d, uv / 2.3); nm = droitN(u_tuile_n, uv / 2.3); forceN = 1.0; }
+      dm = mix(vec3(dot(dm, vec3(0.333))), dm, 0.55);
+    } else {
+      vec2 uv = abs(n.z) > 0.7 ? p.xy : vec2(dot(p, tt), p.z);
+      pente(uv); dm = matD(u_enduit_d, uv, 1.7); nm = matN(u_enduit_n, uv, 1.7); dm = mix(vec3(1.0), mix(vec3(dot(dm, vec3(0.333))), dm, 0.35), 0.62); forceN = 0.8;
+    }
+    float libre = genre == 10 || genre == 0 ? smoothstep(0.03, 0.12, dot(c, vec3(0.333))) : 1.0; // pas sur les vitres
+    c *= mix(vec3(1.0), dm * (0.80 + 0.36 * nm.z), atm * libre); n = normalize(n + (tt * nm.x + bb * nm.y) * forceN * atm * libre);
+  }
   float dn = dot(n, uSol);
-  vec3 lum = genre == 2 || genre == 6 ? mix(uOmb, uLum, smoothstep(-0.25, 0.75, dn)) : mix(uOmb * 0.74, uLum * 1.04, smoothstep(-0.05, 0.62, dn));
-  c *= mix(1.0, genre == 2 ? 0.60 : 0.80, uMouille);
+  vec3 lum = genre == 2 || genre == 6 || genre == 11 ? mix(uOmb, uLum, smoothstep(-0.25, 0.75, dn)) : genre == 3 || genre == 10 || genre >= 12 ? mix(mix(uOmb, vec3(dot(uOmb, vec3(0.333))), 0.7) * 1.18, uLum * 1.06, smoothstep(-0.05, 0.62, dn)) : genre == 2 ? mix(uOmb, uLum, smoothstep(-0.25, 0.75, dn)) : mix(uOmb * 0.74, uLum * 1.04, smoothstep(-0.05, 0.62, dn));
+  c *= mix(1.0, genre == 2 || genre == 11 ? 0.60 : 0.80, uMouille);
   vec3 total = c * lum * ombre + c * lampes(p, n);
-  if (uMouille > 0.01 && genre == 2) { vec3 r = reflect(v, n); total += uMouille * lin(ciel(r)) * (0.03 + 0.5 * pow(1.0 - max(dot(-v, n), 0.0), 4.0)); }
+  if (uMouille > 0.01 && (genre == 2 || genre == 11)) { vec3 r = reflect(v, n); total += uMouille * lin(ciel(r)) * (0.03 + 0.5 * pow(1.0 - max(dot(-v, n), 0.0), 4.0)); }
   material.diffuse = clamp(total + feu, 0.0, 1.0);
 }`,
   });
@@ -203,9 +281,9 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
     shaderVille.setUniform('uMasque', tex()); shaderVille.setUniform('uZone', zone); arbres.masque(zone, tex); await carteLampes(zone);
   }
   // basePath distinct : CesiumJS s'en sert pour ne pas confondre les modèles dans son cache.
-  const charger = async (url) => C.Model.fromGltfAsync({ gltf: await lireModele(url + '.z'), basePath: url, modelMatrix: enu, upAxis: C.Axis.Z, forwardAxis: C.Axis.X, customShader: shader, backFaceCulling: false, enablePick: false, shadows: C.ShadowMode.ENABLED })
-    .then((m) => new Promise((ok, ko) => { scene.primitives.add(m); etat.modeles.push(m); m.errorEvent.addEventListener(ko); m.readyEvent.addEventListener(ok); }));
-  const fini = Promise.all([arbres.pret, masque(), charger('batiments/murs_1.glb'), charger('batiments/murs_2.glb'), charger('batiments/toits.glb'), charger('batiments/monuments.glb')])
+  const charger = async (url, brut = false) => C.Model.fromGltfAsync({ ...(brut ? { url } : { gltf: await lireModele(url + '.z'), basePath: url }), modelMatrix: enu, upAxis: C.Axis.Z, forwardAxis: C.Axis.X, customShader: shader, backFaceCulling: false, enablePick: false, shadows: C.ShadowMode.ENABLED })
+    .then((m) => new Promise((ok, ko) => { m.environmentMapManager.enabled = false; scene.primitives.add(m); etat.modeles.push(m); m.errorEvent.addEventListener(ko); m.readyEvent.addEventListener(ok); }));
+  const fini = Promise.all([arbres.pret, masque(), charger('batiments/murs_1.glb'), charger('batiments/murs_2.glb'), charger('batiments/toits.glb'), charger('batiments/facades.glb'), charger('batiments/tremies.glb', true), charger('batiments/pavillons.glb', true), charger('batiments/monuments.glb')])
     .then(() => { etat.pret = true; maj(); })
     .catch((e) => { console.error('Bâtiments indisponibles', e); etat.modeles.forEach((m) => { m.show = false; }); });
   return { shaders: [shader, ...arbres.shaders], arbres, fini, get couvert() { return etat.couvert; }, get pret() { return etat.pret; }, get actif() { return etat.actif; }, set actif(x) { etat.actif = x; maj(); } };

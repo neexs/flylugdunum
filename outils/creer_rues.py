@@ -169,15 +169,32 @@ def main(don, dos):
     if os.path.exists(fs):  # autour de Bellecour, aucun lampadaire sur la chaussée
         import creer_relief_sol as rs
         SD = rs.lecteur(np.load(fs)); dz = lambda q: a0 + 2 < q[0] < a1 - 2 and b0 + 2 < q[1] < b1 - 2; P = [(g_, (*rs.ecarter(q, SD, .7), q[2]), a_) if dz(q) else (g_, q, a_) for g_, q, a_ in P]
-    if os.path.exists(fp):  # sur la place, les lampadaires sont des globes (creer_mobilier.py)
+    fo = don + '/osm_bellecour.json'
+    if os.path.exists(fo):  # autour de Bellecour : lampadaires de la carte récente ; ceux de la place sont posés par creer_mobilier.py
+        import plan_bellecour as pb, creer_mobilier as cm
+        vus_ = [q for q in P if dz(q[1]) and not cm.rs_place(((q[1][0] - a0) * 10, (b1 - q[1][1]) * 10))]; P = [q for q in P if not dz(q[1])]; lam = []
+        for o_ in pb.carte(don)['objets']:
+            if o_.get('highway') != 'street_lamp': continue
+            q = rs.w_px(o_['p']); hh = float((o_.get('height') or o_.get('est_height') or '6').split()[0]); x, y = np.clip(((q - mn) / PAS).astype(int), 0, [W - 1, H - 1])
+            if not dz(q): continue
+            q = rs.ecarter(q, SD, .7); z_ = float(alt[y, x]); g = np.array([SD(q + [1, 0])[0] - SD(q - [1, 0])[0], SD(q + [0, 1])[0] - SD(q - [0, 1])[0]])
+            if hh > 11 or (hh <= 5 and cm.rs_place(o_['p'])): lam.append([*q, z_, 14.2 if hh > 11 else 4.3])
+            else: P.append(('mat', (*q, z_), math.atan2(g[1], g[0])))
+        for p_ in pb.LAMPES_PHOTO: q = rs.ecarter(rs.w_px(p_), SD, .7); x, y = ((q - mn) / PAS).astype(int); g = np.array([SD(q + [1, 0])[0] - SD(q - [1, 0])[0], SD(q + [0, 1])[0] - SD(q - [0, 1])[0]]); P.append(('mat', (*q, float(alt[y, x])), math.atan2(g[1], g[0])))
+        la_ = [q[1][:2] for q in P if dz(q[1])] + [l[:2] for l in lam]
+        for q in vus_:  # poteaux vus dans le relevé 3D mais absents de la carte
+            if min(np.hypot(q[1][0] - l[0], q[1][1] - l[1]) for l in la_) > 19: P.append(('mat', *q[1:])); la_.append(q[1][:2])
+        toutes = P; np.save(don + '/lampes_carte.npy', np.array(lam)); print(len(lam), 'lampadaires de place,', sum(dz(q[1]) for q in P), 'mâts de rue')
+    elif os.path.exists(fp):  # sur la place, les lampadaires sont des globes (creer_mobilier.py)
         from PIL import ImageDraw
         po = Image.new('L', (W, H)); ImageDraw.Draw(po).polygon([tuple((np.array(q) - mn) / PAS) for q in ((-325, -338), (-60, -440), (-115, -612), (-425, -528))], fill=1); po = np.asarray(po); d_ = lambda q: bool(po[int((q[1][1] - mn[1]) / PAS), int((q[1][0] - mn[0]) / PAS)]); np.save(don + '/lampes_place.npy', np.array([q[1] for q in P if d_(q)])); toutes = P; P = [q for q in P if not d_(q)]
     else: toutes = P
+    V = []  # aucun véhicule dans le jeu ; la détection reste utile pour effacer ceux du relevé
     print(len(V), 'voitures', {k: sum(v[0] == k for v in V) for k in VOITURES}, '|', vus, 'poteaux repérés,', len(mis), 'ajoutés')
-    mod = {(k, c): voiture(k, TEINTES[c][0]) for k in VOITURES for c in range(len(TEINTES))}; mod.update({k: lampadaire(k) for k in ('mat', 'lanterne')}); print('triangles par voiture', len(mod[('berline', 0)][4]) // 3)
+    mod = {(k, c): voiture(k, TEINTES[c][0]) for k in VOITURES for c in range(len(TEINTES))} if V else {}; mod.update({k: lampadaire(k) for k in ('mat', 'lanterne')})
     T1, n1 = ecrire_modeles(dos + '/modeles.bin', mod); loinV = {}
     for v in V: loinV.setdefault((v[0], v[1]), []).append((v[2], v[3]))
-    T2, n2 = ecrire_modeles(dos + '/modeles_loin.bin', {k: voiture_loin(k[0], TEINTES[k[1]][0]) for k in loinV}); ecrire_case(dos + '/objets_loin.glb', 'modeles_loin.bin', T2, n2, loinV)
+    if V: T2, n2 = ecrire_modeles(dos + '/modeles_loin.bin', {k: voiture_loin(k[0], TEINTES[k[1]][0]) for k in loinV}); ecrire_case(dos + '/objets_loin.glb', 'modeles_loin.bin', T2, n2, loinV)
     cases = {}
     for v in V: cases.setdefault((int(v[2][0] // CASE), int(v[2][1] // CASE)), {}).setdefault((v[0], v[1]), []).append((v[2], v[3], (1, 1, 1)))
     for q in P: cases.setdefault((int(q[1][0] // CASE), int(q[1][1] // CASE)), {}).setdefault(q[0], []).append((q[1], q[2], (1, 1, 1)))
@@ -185,6 +202,6 @@ def main(don, dos):
     for (i, j), G in cases.items(): ecrire_case(f'{dos}/objets/{i}_{j}.glb', '../modeles.bin', T1, n1, G)
     json.dump({'taille': CASE, 'cases': [[i, j] for i, j in cases]}, open(dos + '/objets.json', 'w'))
     garde = nd.binary_dilation(garde, np.ones((3, 3)), 2)[:H // 2 * 2, :W // 2 * 2].reshape(H // 2, 2, W // 2, 2).any((1, 3)); r = mq[..., 0]; r[:H // 2, :W // 2] = np.where(garde[:r.shape[0], :r.shape[1]] & (r[:H // 2, :W // 2] < 90), 95, r[:H // 2, :W // 2]); Image.fromarray(mq).save(dos + '/masque_rues.png', optimize=True)
-    np.save(don + '/lampes.npy', np.array([[*q[1], 8.1 if q[0] == 'mat' else 4.1] for q in toutes]))
+    L_ = [[*q[1], 8.1 if q[0] == 'mat' else 4.1] for q in toutes] + (lam if os.path.exists(fo) else []); np.save(don + '/lampes.npy', np.array(L_))
     np.save(don + '/voitures.npy', np.array([[*v[2], v[3]] for v in V]))
 if __name__ == '__main__': main(*sys.argv[1:3])

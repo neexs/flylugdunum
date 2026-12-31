@@ -5,7 +5,7 @@ import sys, os
 import numpy as np
 from scipy import ndimage as nd
 from PIL import Image
-NOMS = {'asphalt_02': 'bitume', 'asphalt_04': 'trottoir', 'gravel_floor': 'gravier', 'plaster_grey_04': 'enduit', 'sandstone_blocks_08': 'pierre', 'roof_slates_03': 'ardoise', 'clay_roof_tiles_02': 'tuile'}
+NOMS = {'gravel_floor': 'gravier', 'plaster_grey_04': 'enduit', 'sandstone_blocks_08': 'pierre', 'roof_slates_03': 'ardoise', 'clay_roof_tiles_02': 'tuile'}
 def main(src, dst):
     os.makedirs(dst, exist_ok=True); t = 0
     for n, nom in NOMS.items():

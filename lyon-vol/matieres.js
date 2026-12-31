@@ -1,6 +1,7 @@
-// Matières photographiées (Poly Haven, CC0) : variation de couleur et relief, répétées sans motif visible.
+// Matières photographiées : variation de couleur (d) et relief (n), répétées sans motif visible.
+// route, pave : cousues par outils/references_rue.py dans la photo aérienne des rues de Lyon. Le reste : Poly Haven (CC0).
 const C = window.Cesium;
-export const uniformesMatieres = (noms) => Object.fromEntries(noms.flatMap((n) => ['d', 'n'].map((k) => [`u_${n}_${k}`, { type: C.UniformType.SAMPLER_2D, value: new C.TextureUniform({ url: new URL(`matieres/${n}_${k}.webp`, location.href).href, repeat: true, minificationFilter: C.TextureMinificationFilter.LINEAR_MIPMAP_LINEAR, magnificationFilter: C.TextureMagnificationFilter.LINEAR, maximumAnisotropy: 8 }) }])));
+export const uniformesMatieres = (noms, cartes = ['d', 'n']) => Object.fromEntries(noms.flatMap((n) => cartes.map((k) => [`u_${n}_${k}`, { type: C.UniformType.SAMPLER_2D, value: new C.TextureUniform({ url: new URL(`matieres/${n}_${k}.webp`, location.href).href, repeat: true, minificationFilter: C.TextureMinificationFilter.LINEAR_MIPMAP_LINEAR, magnificationFilter: C.TextureMagnificationFilter.LINEAR, maximumAnisotropy: 8 }) }])));
 export const GLSL_MATIERES = `
 // Deux échantillons tournés et mélangés par plaques : la répétition ne se voit plus.
 // Dérivées calculées une fois (gX, gY) : on peut ainsi ne lire que la matière utile.

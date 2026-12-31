@@ -1,8 +1,11 @@
 """Crée les arbres 3D (inventaire de la Métropole) et le sol de secours (modèle de terrain 2018).
 Usage : python creer_arbres.py ARCHIVE.zip arbres.json DOSSIER   (après convertir_batiments.py)
-Sorties : arbres_loin.glb, arbres/<case>.glb, sol.glb, arbres.json (cases), masque.png complété."""
+Sorties : arbres/loin_<case>.glb, arbres/<case>.glb, sol.glb, arbres.json (cases), masque.png complété."""
 import sys, os, io, json, math, struct, zipfile, re
 import numpy as np
+from scipy.spatial import cKDTree
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from PIL import Image, ImageDraw, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import convertir_batiments as cb
@@ -70,10 +73,10 @@ def modele(nom, cartes, taille, graine, cotes):
         return [[np.array(x, np.uint32 if i == 4 else np.float32) for i, x in enumerate(g)] for g in (F, B)]
     T = TYPES[nom]; R = np.random.default_rng(graine); fut = T['fut']; con = nom == 'conifere'; B = [[], [], [], [], []]; bouts = []; E = np.array([1, 1, .62])  # hauteur d'arbre : environ 1,6 diamètre
     def tige(a, b, r1, r2, v0):
-        n = max(3, cotes if r1 > .012 else 3 if cotes < 5 else 4); d = (b - a) / E; d = d / (np.linalg.norm(d) + 1e-9); x = np.cross(d, [.13, .98, .11]); x /= np.linalg.norm(x); y = np.cross(d, x); m = len(B[0]); lo = float(np.linalg.norm((b - a) / E))
+        n = max(3, cotes if r1 > .013 else 3 if cotes < 5 or r1 < .007 else 4); d = (b - a) / E; d = d / (np.linalg.norm(d) + 1e-9); x = np.cross(d, [.13, .98, .11]); x /= np.linalg.norm(x); y = np.cross(d, x); m = len(B[0]); lo = float(np.linalg.norm((b - a) / E))
         for i in range(n + 1):
             w = 2 * math.pi * i / n; o = x * math.cos(w) + y * math.sin(w)
-            for p, r, v in ((a, r1, v0), (b, r2, v0 + lo * 3.2)): B[0].append(p + o * r * E); B[1].append(o); B[2].append(np.power(np.array(T['tronc']), 1.5) * (.55 + .55 * min(1, p[2] / max(fut, .05) * .6 + .5)) * 1.35); B[3].append((i / n * max(1, round(r1 * 60)), v))
+            for p, r, v in ((a - (b - a) * .035, r1, v0), (b + (b - a) * .035, r2, v0 + lo * 3.2)): B[0].append(p + o * r * E); B[1].append(o); B[2].append(np.power(np.array(T['tronc']), 1.5) * (.55 + .55 * min(1, p[2] / max(fut, .05) * .6 + .5)) * 1.35); B[3].append((i / n * max(1, round(r1 * 60)), v))
         for i in range(n): j = m + 2 * i; B[4].extend([j, j + 2, j + 1, j + 1, j + 2, j + 3])
     cen = np.array([0, 0, fut + (1 - fut) * .52]); demi = np.array([.5, .5, (1 - fut) * .52])
     def pousser(p, d, lo, r, niv):
@@ -83,13 +86,13 @@ def modele(nom, cartes, taille, graine, cotes):
             d = d + R.normal(0, .17, 3) + np.array([0, 0, .10 if niv < 2 else -.02]); d /= np.linalg.norm(d); q = p + d * lo / n * E * np.array([1, 1, 1]); e = np.linalg.norm((q - cen) / demi)
             if e > 1: q = cen + (q - cen) / e * R.uniform(.93, 1.0)
             r2 = r * (.80 if i < n - 1 else .62)
-            if r > .0022 or cotes > 4: tige(p, q, r, r2, R.uniform(0, 5))
+            if r > (.0042 if cotes > 4 else .011): tige(p, q, r, r2, R.uniform(0, 5))  # les brindilles sont cachées par les feuilles
             if niv >= 2 or (niv == 1 and i > 0): bouts.append((p, q, d, niv))
             if niv < 3 and (i > 0 or niv > 0):
                 for _ in range(2 if niv < 2 else 1):
                     x = np.cross(d, R.normal(0, 1, 3)); x /= np.linalg.norm(x) + 1e-9; f = d * .62 + x * R.uniform(.55, .95); pousser(q, f / np.linalg.norm(f), lo * R.uniform(.50, .72), r2 * .62, niv + 1)
             p, r = q, r2
-    top = np.array([R.uniform(-.02, .02), R.uniform(-.02, .02), fut * 1.02]); mi = np.array([R.uniform(-.012, .012), R.uniform(-.012, .012), fut * .5]); base = .036 if nom != 'platane' else .042
+    top = np.array([R.uniform(-.02, .02), R.uniform(-.02, .02), fut * 1.02]); mi = np.array([R.uniform(-.012, .012), R.uniform(-.012, .012), fut * .5]); base = .032 if nom != 'platane' else .028
     tige(np.zeros(3), np.array([0, 0, fut * .07]), base * 1.55, base * 1.08, 0); tige(np.array([0, 0, fut * .07]), mi, base * 1.08, base * .92, .3); tige(mi, top, base * .92, base * .84, 1.6)
     if con:
         tige(top, np.array([0, 0, .97]), base * .8, .004, 3)
@@ -99,8 +102,9 @@ def modele(nom, cartes, taille, graine, cotes):
         for i in range(k): a = 2 * math.pi * i / k + R.uniform(-.35, .35); el = R.uniform(.55, 1.05); pousser(top, np.array([math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el)]), R.uniform(.34, .46), base * .50, 0)
         pousser(top, np.array([R.uniform(-.15, .15), R.uniform(-.15, .15), 1.]), .50, base * .56, 0)
     F = [[], [], [], [], []]; n = 0; po = np.array([(1.0 if b[3] >= 2 else .55) * (.25 + np.linalg.norm((b[1] - cen) / demi)) for b in bouts]); po /= po.sum()
-    for c in range(cartes):
-        p, q, d, _ = bouts[R.choice(len(bouts), p=po)]; o = p + (q - p) * R.uniform(.1, 1.0); dir_ = d * .55 + R.normal(0, .5, 3) + np.array([0, 0, -.18 if nom != 'platane' else -.05]); ext = (o - cen) / demi; dir_ += ext * .45; dir_ /= np.linalg.norm(dir_); la = np.cross(dir_, R.normal(0, 1, 3) + ext * .4); la /= np.linalg.norm(la) + 1e-9; t = taille * R.uniform(.72, 1.18); e = np.linalg.norm(ext); nf = np.cross(la, dir_); nf = nf if nf @ ext > 0 else -nf
+    ch = R.choice(len(bouts), int(cartes * 1.3), p=po); av = R.uniform(.1, 1.0, len(ch)); pts = np.array([bouts[i][0] + (bouts[i][1] - bouts[i][0]) * a for i, a in zip(ch, av)]); ar = cKDTree(pts / E); vois = ar.query(pts / E, k=9)[0][:, -1]; pa = ar.query_pairs(.085, output_type='ndarray'); co = connected_components(coo_matrix((np.ones(len(pa)), pa.T), (len(pts),) * 2), directed=False)[1]; vois = vois + 9. * (co != np.bincount(co).argmax()); garde = np.sort(np.argsort(vois)[:cartes])  # aucune touffe isolée en l'air
+    for c in garde:
+        p, q, d, _ = bouts[ch[c]]; o = pts[c]; dir_ = d * .55 + R.normal(0, .5, 3) + np.array([0, 0, -.18 if nom != 'platane' else -.05]); ext = (o - cen) / demi; dir_ += ext * .45; dir_ /= np.linalg.norm(dir_); la = np.cross(dir_, R.normal(0, 1, 3) + ext * .4); la /= np.linalg.norm(la) + 1e-9; t = taille * R.uniform(.72, 1.18); e = np.linalg.norm(ext); nf = np.cross(la, dir_); nf = nf if nf @ ext > 0 else -nf
         no = ext / (e + 1e-6) * .62 + nf * .48 + np.array([0, 0, .22]); no /= np.linalg.norm(no); ao = np.clip(.46 + .50 * e + .14 * ext[2], .40, 1.15) * R.uniform(.82, 1.16); qd = R.integers(0, 2, 2) * .5; te = np.array(T['feuille']) * ao * np.array([R.uniform(.88, 1.16), 1, R.uniform(.85, 1.1)])
         for u, v in ((-.5, 0), (.5, 0), (.5, 1), (-.5, 1)): F[0].append(o + (la * u + dir_ * (v - .12)) * t * E + nf * (-.10 * t * (v - .5) ** 2)); F[1].append(no); F[2].append(te); F[3].append((qd[0] + .25 + u * .496, qd[1] + .498 - v * .496))
         F[4] += [n, n + 1, n + 2, n, n + 2, n + 3]; n += 4
@@ -183,13 +187,15 @@ def main(arch, fic, sortie):
     for n_, l_, g_ in (('feuilles', 'LeafSet024', 4), ('feuilles2', 'LeafSet025', 7)): open(f'{sortie}/{n_}.png', 'wb').write(texture_feuilles(l_, mat, g_))
     e_ = np.asarray(Image.open(mat + '/japanese_sycamore_Diffuse.jpg').convert('RGB').resize((512, 1024), Image.LANCZOS)).astype(np.float32); Image.fromarray(np.clip(e_ / e_.mean() * 178, 0, 255).astype(np.uint8)).save(sortie + '/ecorce.jpg', quality=86)
     os.makedirs(sortie + '/arbres', exist_ok=True); anciens = {n for n in os.listdir(sortie + '/arbres') if n.endswith('.glb')}
-    LARGE = ('platane', 'erable'); fins = {(t, v): modele(t, 860, .158, 10 * i + v, 7) for i, t in enumerate(TYPES) for v in (0, 1)}; gros = {t: modele(t, 170, .34, 10 * i, 3) for i, t in enumerate(TYPES)}
-    glb_instances(sortie + '/arbres_loin.glb', [(gros[t], [a[1:4] for a in arbres if a[0] == t], t in LARGE) for t in TYPES if any(a[0] == t for a in arbres)], None)
+    LARGE = ('platane', 'erable'); fins = {(t, v): modele(t, 860, .158, 10 * i + v, 9) for i, t in enumerate(TYPES) for v in (0, 1)}; gros = {t: modele(t, 120, .40, 10 * i, 3) for i, t in enumerate(TYPES)}
+    LOIN = 3 * CASE; groupes = {}  # version allégée, par grands carrés : ce qui est hors champ n'est pas dessiné
+    for a in arbres: groupes.setdefault((int(a[1][0] // LOIN), int(a[1][1] // LOIN)), []).append(a)
+    for (i, j), L in groupes.items(): glb_instances(f'{sortie}/arbres/loin_{i}_{j}.glb', [(gros[t], [a[1:4] for a in L if a[0] == t], t in LARGE) for t in TYPES if any(a[0] == t for a in L)], None)
     cases = {}
     for a in arbres: cases.setdefault((int(a[1][0] // CASE), int(a[1][1] // CASE)), []).append(a)
     for (i, j), L in cases.items(): glb_instances(f'{sortie}/arbres/{i}_{j}.glb', [(fins[k], [a[1:4] for a in L if (a[0], a[4]) == k], k[0] in LARGE) for k in fins if any((a[0], a[4]) == k for a in L)], None)
-    [os.remove(sortie + '/arbres/' + n) for n in anciens - {f'{i}_{j}.glb' for i, j in cases}]
-    json.dump({'taille': CASE, 'cases': [[i, j] for i, j in cases]}, open(sortie + '/arbres.json', 'w')); print(len(cases), 'cases')
+    [os.remove(sortie + '/arbres/' + n) for n in anciens - {f'{i}_{j}.glb' for i, j in cases} - {f'loin_{i}_{j}.glb' for i, j in groupes}]; print('triangles : près', {k[0]: len(fins[k][0][4]) // 3 + len(fins[k][1][4]) // 3 for k in fins if k[1] == 0}, 'loin', {t: len(g[0][4]) // 3 + len(g[1][4]) // 3 for t, g in gros.items()})
+    json.dump({'taille': CASE, 'cases': [[i, j] for i, j in cases], 'loin': {'taille': LOIN, 'cases': [[i, j] for i, j in groupes]}}, open(sortie + '/arbres.json', 'w')); print(len(cases), 'cases')
     # Masque : rouge 255 = immeuble, 140 = arbre ; bleu = altitude réelle du sol
     mt = np.asarray(mt); m[..., 0] = np.where(m[..., 0] > 127, 255, np.where(mt > 0, 140, 0)); g = np.kron(alt, np.ones((2, 2)))[:H, :W]; g = np.pad(g, ((0, H - g.shape[0]), (0, W - g.shape[1])), 'edge')
     m[..., 2] = np.where(g > -900, np.clip((g + 20) * 4, 0, 255), m[..., 2]).astype(np.uint8); Image.fromarray(m).save(sortie + '/masque_arbres.png', optimize=True)

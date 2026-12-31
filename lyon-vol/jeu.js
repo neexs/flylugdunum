@@ -124,10 +124,14 @@ function changerAmbiance(i, direct) {
 AMBIANCES.forEach((a, i) => {
   const b = document.createElement('button');
   b.textContent = a.nom;
-  b.onclick = () => changerAmbiance(i);
+  b.onclick = () => { choixManuel = true; changerAmbiance(i); };
   $('ambiances').append(b);
 });
-changerAmbiance(0, true);
+// De 17 h à 7 h, à l'heure du joueur, le jeu passe au soir. Un choix fait à la main reste prioritaire.
+let choixManuel = false;
+const SOIR = AMBIANCES.findIndex((a) => a.nom === 'Soir de pluie'), ambianceHeure = (h = new Date().getHours()) => (h >= 17 || h < 7 ? SOIR : 0);
+changerAmbiance(ambianceHeure(), true);
+setInterval(() => { if (!choixManuel && ambianceHeure() !== ambiance.indice) changerAmbiance(ambianceHeure()); }, 30000);
 
 // ---------- Commandes ----------
 function capturer() {
@@ -155,7 +159,7 @@ addEventListener('keydown', (e) => {
   if (!enJeu) return;
   if (e.code === 'Escape') return pause();
   if (e.code === 'KeyF' && !e.repeat) infos = !infos;
-  if (e.code === 'KeyL' && !e.repeat) changerAmbiance(ambiance.indice + 1);
+  if (e.code === 'KeyL' && !e.repeat) { choixManuel = true; changerAmbiance(ambiance.indice + 1); }
   if (e.code === 'KeyB' && !e.repeat) rendu.batiments.actif = !rendu.batiments.actif;
   if (e.code === 'KeyR' && !e.repeat) rendu.actif = !rendu.actif;
   const n = /^(?:Digit|Numpad)([1-6])$/.exec(e.code);
@@ -381,4 +385,4 @@ function boucle(t) {
   hud(t, vit, brut);
 }
 requestAnimationFrame(boucle);
-window.vol = { get allege() { return allege; }, changerAmbiance, ambiance, heros, j, relief, V, touches, aller, scene, rendu, get ville() { return ville; }, get ips() { return ips; }, get erreurs() { return nbErreursTuiles; } };
+window.vol = { ambianceHeure, get allege() { return allege; }, changerAmbiance, ambiance, heros, j, relief, V, touches, aller, scene, rendu, get ville() { return ville; }, get ips() { return ips; }, get erreurs() { return nbErreursTuiles; } };

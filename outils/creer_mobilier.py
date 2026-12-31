@@ -3,7 +3,7 @@ Usage : python creer_mobilier.py DONNEES DOSSIER   ->  mobilier.glb, modeles_mob
 import sys, os, json, math
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import convertir_batiments as cb, creer_rues as cr
+import convertir_batiments as cb, creer_rues as cr, modeles_rue as mr, plan_bellecour as pb
 PIERRE, FER, BOIS, VERT, BLANC, ROUGE, VERRE = (.50, .46, .38), (.025, .035, .032), (.030, .075, .045), (.045, .085, .025), (.70, .70, .68), (.42, .012, .016), (.10, .13, .14)
 # Contours lus sur la photo : chaque liste est une ligne de murets ou de garde-corps
 MURETS = [[(2712, 2020), (2895, 2095)], [(2712, 2020), (2684, 2096)], [(2645, 2186), (2622, 2250), (2652, 2262)], [(2895, 2095), (2868, 2160), (2890, 2168), (2917, 2112)], [(2775, 2310), (2806, 2322), (2835, 2330), (2857, 2268), (2838, 2262), (2816, 2322)],
@@ -68,24 +68,75 @@ def main(don, dos):
         for a, b in zip(q, np.roll(q, -1, 0)):
             u = (b - a) / (np.linalg.norm(b - a) + 1e-9); n = np.array([-u[1], u[0]]); n = n if n @ (a - ce) > 0 else -n; P4 = lambda e0, h0, e1, h1: [np.array([*(p + n * e - o), z + h]) for p, e, h in ((a, e0, h0), (b, e0, h0), (b, e1, h1), (a, e1, h1))]
             for e0, h0, e1, h1, nn in ((0, .15, 0, .40, -n), (0, .40, .42, .40, None), (.42, .40, .42, -.3, n)): mur.quad(P4(e0, h0, e1, h1), [np.array([0, 0, 1.]) if nn is None else np.array([*nn, 0])] * 4, PIERRE, .08)
+    G = poser(don, w, alt); G['mur'] = [((o[0], o[1], zo), 0.)]
+    for x, y, a in METRO: q = w((x, y)); G.setdefault('metro', []).append(((*q, alt(q, True)), a))
+    G = {k: v for k, v in G.items() if v}; T, n = cr.ecrire_modeles(dos + '/modeles_mobilier.bin', {k: mur.fini() if k == 'mur' else (mr.MODELES[k] if k in mr.MODELES else globals()[k])() for k in G}); cr.ecrire_case(dos + '/mobilier.glb', 'modeles_mobilier.bin', T, n, G); print({k: len(v) for k, v in G.items()}, round(n / 1e6, 1), 'Mo')
+# Feux des véhicules, relevés sur la carte : ligne d'arrêt, sens de marche, phase (a : est-ouest, b : nord-sud)
+FEUX = [((3109, 1600), pb.N_, 'a'), ((3648, 1806), pb.N_, 'a'), ((1892, 1140), pb.N_, 'a'), ((4512, 2134), pb.N_, 'a'), ((3021, 1457), (-20, 100), 'b'), ((3527, 1689), (-20, 100), 'b'), ((4209, 2222), (36, -93), 'b'), ((3726, 3437), (36, -93), 'b'), ((3775, 3317), pb.E_, 'b'), ((3690, 3529), pb.E_, 'b'),
+        ((860, 2895), pb.S_, 'a'), ((2196, 3275), pb.S_, 'a'), ((2633, 3394), pb.S_, 'a'), ((3542, 3647), pb.S_, 'a'), ((2713, 3543), (24, -97), 'b'), ((1696, 1247), (40, -92), 'b'), ((1604, 1170), (40, -92), 'b')]
+FEUX_VELO = [(2908, 1578), (3466, 1800), (4170, 2070), (2108, 1262)]
+# Barrières croisées et potelets visibles sur la photo : début, fin en px
+CROIX = [((1953, 1104), (2009, 1127)), ((2025, 1132), (2072, 1152)), ((2086, 1157), (2137, 1181)), ((2183, 1196), (2234, 1220)), ((2281, 1234), (2337, 1255)), ((2350, 1262), (2406, 1287)), ((2456, 1302), (2506, 1321)), ((3166, 1579), (3216, 1606)), ((3264, 1620), (3297, 1632)), ((3316, 1638), (3369, 1660)), ((3389, 1668), (3456, 1696)), ((3606, 1753), (3662, 1778)), ((3700, 1790), (3930, 1880)), ((3778, 3416), (3718, 3580))]
+POTELETS = [((1775, 1172), (1750, 1204)), ((1744, 1215), (1700, 1318)), ((1097, 2845), (1140, 2925)), ((1640, 1160), (1684, 1178)), ((1568, 1330), (1618, 1335)), ((4000, 1885), (3985, 1897)), ((3832, 3290), (3800, 3365)), ((4110, 1890), (4110, 1930)), ((4390, 2030), (4520, 2070)), ((4300, 2095), (4420, 2145))]
+TERRASSES = [('rouge', (1132, 2085), (1172, 1990), 7), ('rouge', (1118, 2150), (1150, 2165), 3), ('creme', (4300, 3360), (4540, 3455), 12), ('creme', (4305, 1870), (4420, 1905), 6), ('rouge', (2030, 2660), (2085, 2682), 4), ('creme', (2930, 2930), (3080, 2985), 6), ('rouge', (3640, 1772), (3850, 1852), 9)]
+def poser(don, w, alt):
+    """Tout le mobilier de la carte récente, à sa vraie place, tenu hors de la chaussée et des passages."""
     import creer_relief_sol as rs
-    SD = rs.lecteur(np.load(don + '/sd_place.npy')); hors = lambda q, m=.75: rs.ecarter(q, SD, m)
-    PA = rs.caler_passages(SD); libre = lambda q: all(np.linalg.norm(np.array(q[:2]) - c) > l / 2 + 2.4 or abs((np.array(q[:2]) - c) @ np.array([-u[1], u[0]])) > la / 2 + .5 for c, u, l, la in PA)  # rien devant les passages piétons
-    G = {'mur': [((o[0], o[1], zo), 0.)], 'banc': [], 'corbeille': [], 'cube': [], 'jardiniere': [], 'metro': [], 'globe': []}
-    B = bancs()
-    for i, (x, y, a) in enumerate(B):
-        q = hors(w((x, y)), 1.6); G['banc'].append(((*q, alt(q)), a)); 
-        if i % 3 == 1: q = q + np.array([math.cos(a), math.sin(a)]) * 1.9; G['corbeille'].append(((*q, alt(q)), a))
-    for (a, b, n) in CUBES:
-        for i in range(n): q = w(np.array(a) + (np.array(b) - np.array(a)) * i / max(1, n - 1)); q = hors(q); G['cube'].append(((*q, alt(q)), .35))
-    pass  # jardinières : voir HAIES dans creer_arbres.py
-    for x, y, a in METRO: q = w((x, y)); G['metro'].append(((*q, alt(q, True)), a))
-    f = don + '/lampes_place.npy'
-    if os.path.exists(f): 
-        import creer_relief_sol as rs
-        from PIL import Image, ImageDraw
-        ex = Image.new('L', (6000, 5000)); de = ImageDraw.Draw(ex)
-        for t in [r['trou'] for r in rs.RAMPES] + rs.PARVIS + rs.TERRE + [rs.PATIO]: de.polygon([tuple(p) for p in t], fill=1)
-        G['globe'] = [((*q, alt(q)), 0.) for q in (hors((x, y), .9) for x, y, z in np.load(f) if not ex.getpixel((int((x - X0) * 10), int((Y1 - y) * 10))))]
-    G = {k: [i for i in v if k in ('mur', 'metro') or libre(i[0])] for k, v in G.items()}; G = {k: v for k, v in G.items() if v}; T, n = cr.ecrire_modeles(dos + '/modeles_mobilier.bin', {k: mur.fini() if k == 'mur' else globals()[k]() for k in G}); cr.ecrire_case(dos + '/mobilier.glb', 'modeles_mobilier.bin', T, n, G); print({k: len(v) for k, v in G.items()}, round(n / 1e6, 1), 'Mo')
+    from PIL import Image, ImageDraw
+    SD = rs.lecteur(np.load(don + '/sd_place.npy')); PA = np.load(don + '/passages.npy'); O = pb.carte(don)['objets']; G = {}; hors = lambda q, m=.55: rs.ecarter(q, SD, m); an = lambda d: math.atan2(-d[1], d[0]); X0, Y0, X1, Y1 = cb.ZONE_PHOTO
+    sol = Image.open(don + '/../lyon-vol/batiments/masque.png') if False else None; ex = Image.new('L', (5350, 4350)); de = ImageDraw.Draw(ex)
+    for t in [r['trou'] for r in rs.RAMPES] + rs.TERRE + [rs.PATIO] + BASSINS + [[(2712, 2020), (2895, 2095), (2840, 2322), (2622, 2250)]]: de.polygon([tuple(p) for p in t], fill=1)
+    libre = lambda q: all(abs((q - p[:2]) @ np.array([-p[3], p[2]])) > p[5] / 2 + .3 or abs((q - p[:2]) @ p[2:4]) > p[4] / 2 + 3 for p in PA); dedans = lambda p: 20 < p[0] < 5330 and 20 < p[1] < 4330 and not ex.getpixel((int(p[0]), int(p[1])))
+    COTES = [((1839, 1173), (4178, 2081)), ((4194, 2127), (3618, 3560)), ((1160, 2953), (3480, 3604)), ((1747, 1204), (1092, 2790))]
+    def cote(p):  # angle du bord de place le plus proche ; le jardin suit le nord
+        best = min(COTES, key=lambda c: abs(np.cross(np.subtract(c[1], c[0]), np.subtract(p, c[0]))) / np.linalg.norm(np.subtract(c[1], c[0]))); d = abs(np.cross(np.subtract(best[1], best[0]), np.subtract(p, best[0]))) / np.linalg.norm(np.subtract(best[1], best[0])); best = best if d < 260 else COTES[0]; return an(np.subtract(best[1], best[0]))
+    def met(k, p, a, marge=.55, pres=False):
+        if not dedans(p): return
+        q = hors(w(p), marge)
+        if pres or libre(q): G.setdefault(k, []).append(((*q, alt(q)), a))
+    for o in O:
+        p = o['p']; v = lambda k, d='': o.get(k, d); h = float((v('height') or v('est_height') or '0').split()[0].replace(',', '.'))
+        if v('barrier') == 'block': met('cube', p, cote(p), .6)
+        elif v('amenity') == 'bench': met('banc', p, cote(p) + (math.pi if (int(p[0]) // 50) % 2 else 0), .8)
+        elif v('amenity') == 'waste_basket': met('corbeille', p, cote(p))
+        elif v('barrier') == 'bollard': met('potelet', p, 0)
+        elif v('highway') == 'street_lamp':
+            if h > 11: met('grand_mat', p, 0, 1.2)
+            elif h <= 5 and 1090 < p[0] < 4250 and rs_place(p): met('globe', p, 0, .7)
+        elif v('highway') == 'bus_stop' and v('shelter') == 'yes': q = w(p); g = np.array([SD(q + [1, 0])[0] - SD(q - [1, 0])[0], SD(q + [0, 1])[0] - SD(q - [0, 1])[0]]); met('abribus', p, math.atan2(g[1], g[0]), 1.7)
+        elif v('advertising') == 'column': met('morris', p, 0, 1.4)
+        elif v('advertising') == 'poster_box': met('sucette', p, cote(p), .7)
+        elif v('advertising') == 'totem': met('totem', p, cote(p) + 1.57, .7)
+        elif v('amenity') == 'bicycle_rental': met('velov', p, cote(p) - math.pi / 2 if p[0] > 2000 else math.atan2(100, 41) - math.pi / 2, 1.6)
+        elif v('amenity') == 'bicycle_parking' and v('bicycle_parking') in ('stands', 'safe_loops'): met('arceaux', p, cote(p) + 1.57, 1.0)
+        elif v('man_made') == 'street_cabinet': met('armoire', p, cote(p) - 1.57, .6)
+        elif v('emergency') == 'fire_hydrant': met('hydrant', p, 0) if v('fire_hydrant:type') == 'pillar' else None
+        elif v('amenity') == 'clock' and dedans(p) and rs_place(p, 200): met('horloge', p, .4, .7)
+        elif v('amenity') == 'drinking_water': met('fontaine', p, 1.)
+    for p, d, f in FEUX:  # au bord droit de la voie, tourné vers les conducteurs
+        q = w(p); dr = np.array([-d[1], -d[0]], float); dr /= np.linalg.norm(dr); av = np.array([d[0], -d[1]]) / np.hypot(*d)
+        t = next((t for t in np.arange(0, 14, .1) if SD(q + dr * t)[0] < -.45), None)
+        if t is not None: q = q + dr * t; G.setdefault('feu_' + f, []).append(((*q, alt(q)), math.atan2(-av[1], -av[0])))
+    S_ = [w(o['p']) for o in O if o.get('crossing') == 'traffic_signals']; EO = np.array([.932, -.362])
+    for p in PA:
+        if min(np.linalg.norm(p[:2] - s) for s in S_) > 7: continue
+        u = p[2:4]; n_ = np.array([-u[1], u[0]]); f = 'b' if abs(u @ EO) > .7 else 'a'
+        for s in (1, -1): q = hors(p[:2] + u * s * (p[4] / 2 + .6) + n_ * s * (p[5] / 2 + .35), .5); G.setdefault('pieton_' + f, []).append(((*q, alt(q)), math.atan2(-s * u[1], -s * u[0])))
+    for p in FEUX_VELO: q = hors(w((p[0], pb.P(p[0])[1] + 3)), .3); G.setdefault('feu_velo', []).append(((*q, alt(q)), math.atan2(-pb.N_[1] * -1, -pb.N_[0])))
+    for L, k, pas in ((CROIX, 'croix', 1.80), (POTELETS, 'potelet', 1.5)):
+        for a, b in L:
+            A, B = w(a), w(b); l = np.linalg.norm(B - A); u = (B - A) / l
+            for i in range(max(1, int(round(l / pas)))): q = hors(A + u * (i + .5) * pas, .38); G.setdefault(k, []).append(((*q, alt(q)), math.atan2(u[1], u[0]) - math.pi / 2)) if libre(q) else None
+    R = np.random.default_rng(8)
+    for c, a, b, n in TERRASSES:
+        for i in range(n):
+            for r_ in range(2): t = (i + .5) / n; d = np.subtract(b, a) / np.hypot(*np.subtract(b, a)); p = np.add(a, np.subtract(b, a) * t) + np.array([-d[1], d[0]]) * 27 * r_ + R.normal(0, 2, 2); q = w(p); G.setdefault('table_' + c, []).append(((*q, alt(q)), R.uniform(0, 6.28))) if SD(q)[0] < -1.7 and dedans(p) else None
+    for c in ((3300, 2300), (2500, 1800), (2350, 3180), (3600, 2700), (2980, 2150)):
+        for _ in range(14): p = np.add(c, R.normal(0, 22, 2)); met('pigeon', p, R.uniform(0, 6.28))
+    return G
+def rs_place(p, m=0):
+    """Vrai si le point est sur la place ou ses abords directs (marge en px)."""
+    P = [np.array(q, float) for q in pb.PLACE]; c = np.mean(P, 0); P = [c + (q - c) * (1 + (60 + m) / np.linalg.norm(q - c)) for q in P]; r = False
+    for a, b in zip(P, P[1:] + P[:1]): r ^= ((a[1] > p[1]) != (b[1] > p[1])) and p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]
+    return r
 if __name__ == '__main__': main(*sys.argv[1:3])

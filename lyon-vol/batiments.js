@@ -281,7 +281,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
     shaderVille.setUniform('uMasque', tex()); shaderVille.setUniform('uZone', zone); arbres.masque(zone, tex); await carteLampes(zone);
   }
   // basePath distinct : CesiumJS s'en sert pour ne pas confondre les modèles dans son cache.
-  const charger = async (url, brut = false) => C.Model.fromGltfAsync({ ...(brut ? { url } : { gltf: await lireModele(url + '.z'), basePath: url }), modelMatrix: enu, upAxis: C.Axis.Z, forwardAxis: C.Axis.X, customShader: shader, backFaceCulling: false, enablePick: false, shadows: C.ShadowMode.ENABLED })
+  const charger = async (url, brut = false) => C.Model.fromGltfAsync({ ...(brut ? { url } : { gltf: await lireModele(url + '.z'), basePath: url }), modelMatrix: enu, upAxis: C.Axis.Z, forwardAxis: C.Axis.X, customShader: shader, backFaceCulling: false, enablePick: false, shadows: url.includes('facades') ? C.ShadowMode.RECEIVE_ONLY : C.ShadowMode.ENABLED }) // les murs portent déjà l'ombre des façades
     .then((m) => new Promise((ok, ko) => { m.environmentMapManager.enabled = false; scene.primitives.add(m); etat.modeles.push(m); m.errorEvent.addEventListener(ko); m.readyEvent.addEventListener(ok); }));
   const fini = Promise.all([arbres.pret, masque(), charger('batiments/murs_1.glb'), charger('batiments/murs_2.glb'), charger('batiments/toits.glb'), charger('batiments/facades.glb'), charger('batiments/tremies.glb', true), charger('batiments/pavillons.glb', true), charger('batiments/monuments.glb')])
     .then(() => { etat.pret = true; maj(); })

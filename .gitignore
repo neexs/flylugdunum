@@ -3,6 +3,7 @@ donnees/*
 !donnees/arbres.json
 !donnees/arbres_ajoutes.json
 !donnees/routes.json
+!donnees/osm_bellecour.json
 # Modèles bruts, publiés en version compressée (.z) par outils/compresser.py
 lyon-vol/batiments/murs_*.glb
 lyon-vol/batiments/toits.glb

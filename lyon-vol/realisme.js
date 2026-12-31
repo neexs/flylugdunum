@@ -372,7 +372,7 @@ export function installerRealisme(scene) {
   const a = new C.Matrix3(), b = new C.Matrix3();
   // Ombres portées par les bâtiments redessinés ; le reste de la ville garde celles des photos.
   scene.light = new C.DirectionalLight({ direction: new C.Cartesian3(0, 0, -1) });
-  Object.assign(scene.shadowMap, { maximumDistance: 500, size: 2048, softShadows: true, darkness: 0.45, fadingEnabled: true });
+  Object.assign(scene.shadowMap, { maximumDistance: 320, size: 2048, softShadows: true, darkness: 0.45, fadingEnabled: true });
   // Marges contre les rayures d'auto-ombrage (réglage interne à CesiumJS 1.148, version figée).
   if (scene.shadowMap._primitiveBias) Object.assign(scene.shadowMap._primitiveBias, { normalOffsetScale: 2.5, depthBias: 0.0004, polygonOffsetFactor: 2.5, polygonOffsetUnits: 8 });
   const reglage = {

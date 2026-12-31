@@ -9,17 +9,22 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import convertir_batiments as cb
 X0, Y0, X1, Y1 = cb.ZONE_PHOTO; F = 2; PM = 10 / F; CREUX = .13
-ROUTES = {
-    'nord': [(1700, 1010), (1885, 1084), (2100, 1166), (2500, 1320), (2900, 1474), (3200, 1590), (3500, 1702), (3700, 1784), (3985, 1896), (4110, 1912), (4330, 1990), (4520, 2062), (4760, 2160), (5000, 2262), (4965, 2350), (4700, 2240), (4420, 2150), (4330, 2150), (4285, 2230), (4200, 2170), (4196, 2100), (4160, 2056), (3900, 1956), (3500, 1802), (3200, 1687), (2900, 1572), (2500, 1418), (2100, 1265), (1840, 1165), (1770, 1180), (1735, 1230), (1660, 1150)],
-    'est': [(4196, 2100), (4180, 2170), (4100, 2300), (4000, 2595), (3900, 2890), (3800, 3110), (3700, 3330), (3640, 3520), (3600, 3570), (3600, 3700), (3700, 3790), (3760, 3640), (3800, 3400), (3890, 3170), (3985, 2895), (4085, 2610), (4190, 2330), (4290, 2210), (4300, 2130)],
-    'sud': [(560, 2750), (800, 2815), (1000, 2892), (1105, 2880), (1200, 2955), (1700, 3105), (2100, 3216), (2400, 3300), (2800, 3405), (3000, 3470), (3300, 3550), (3500, 3602), (3620, 3580), (3760, 3640), (3740, 3800), (3400, 3695), (2890, 3560), (2700, 3508), (2270, 3392), (2140, 3352), (1960, 3310), (1480, 3182), (1140, 3098), (900, 3010), (560, 2890)],
-    'ouest1': [(1610, 1060), (1590, 1115), (1500, 1310), (1405, 1520), (1290, 1770), (1175, 2040), (1120, 2160), (1140, 2215), (1235, 2160), (1262, 2060), (1390, 1770), (1500, 1510), (1560, 1360), (1630, 1190), (1690, 1100)],
-    'ouest2': [(1680, 1180), (1600, 1320), (1545, 1500), (1420, 1760), (1340, 2000), (1265, 2180), (1185, 2340), (1090, 2560), (1012, 2790), (1000, 2900), (1110, 2900), (1112, 2780), (1200, 2500), (1290, 2290), (1345, 2170), (1430, 1990), (1530, 1700), (1615, 1490), (1700, 1330), (1745, 1185)]}
-PLACE = [(1880, 1175), (2900, 1570), (3900, 1955), (4170, 2062), (4185, 2130), (4090, 2300), (3700, 3325), (3625, 3520), (3560, 3590), (3300, 3545), (2400, 3297), (1700, 3102), (1190, 2950), (1115, 2850), (1115, 2780), (1300, 2290), (1440, 1990), (1540, 1700), (1625, 1490), (1705, 1335), (1750, 1190)]
+import plan_bellecour as pb
+ROUTES, PLACE = pb.ROUTES, pb.PLACE
 # Passages piétons : centre, direction de marche (px), longueur traversée en m, largeur en m
-PASSAGES = [((1840, 1110), (35, -92), 9, 4.2), ((2135, 1235), (38, -92), 9, 4.2), ((2940, 1530), (35, -92), 9, 4.2), ((3580, 1780), (35, -92), 9, 4.2), ((3055, 1535), (92, 35), 5, 4), ((4055, 1892), (92, 35), 9, 4.2), ((4430, 2110), (20, 95), 10, 7), ((4205, 2160), (95, 20), 9, 4.5), ((3755, 3385), (95, 30), 8.5, 3.6), ((3655, 3620), (90, 40), 9, 4.5), ((2255, 3310), (-25, 95), 12, 7.5), ((1055, 2865), (95, 15), 9.5, 3.8), ((900, 2950), (-25, 95), 11, 4), ((1500, 3105), (-25, 95), 11, 4), ((1210, 2110), (80, 40), 8, 4), ((1300, 2185), (92, 40), 8, 4), ((1735, 1155), (90, 35), 8, 4), ((1600, 1100), (92, 40), 9, 4), ((2650, 3420), (-25, 95), 10, 4), ((3560, 3680), (-25, 95), 10, 4.5)]
+PASSAGES = [((1840, 1110), (35, -92), 9, 4.2), ((2135, 1235), (38, -92), 9, 4.2), ((2940, 1530), (35, -92), 9, 4.2), ((3580, 1780), (35, -92), 9, 4.2), ((3031, 1587), (35, -92), 9, 4.2), ((3010, 1512), (92, 35), 5, 4), ((4430, 2110), (20, 95), 10, 7), ((4205, 2160), (95, 20), 9, 4.5), ((1055, 2865), (95, 15), 9.5, 3.8), ((900, 2955), (-25, 95), 11, 4), ((1544, 3186), (95, 25), 6, 4), ((2710, 3520), (95, 25), 6, 4), ((1500, 3105), (-25, 95), 11, 4), ((1210, 2110), (80, 40), 8, 4), ((1300, 2185), (92, 40), 8, 4), ((1202, 2260), (-22, 95), 7, 4), ((2650, 3420), (-25, 95), 10, 4), ((3560, 3680), (-25, 95), 10, 4.5)]
 # Lignes de voie : tracé, trait et vide en m, largeur en m
-LIGNES = [([(1890, 1150), (2900, 1537), (3500, 1767), (3900, 1921)], 1.5, 1.33, .15), ([(1960, 1140), (2900, 1500), (3480, 1722)], 3, 4, .12), ([(4150, 2290), (4040, 2600), (3940, 2890), (3850, 3120), (3760, 3340)], 3, 1.33, .15), ([(1230, 3010), (1700, 3145), (2100, 3256), (2400, 3338), (2800, 3445), (3000, 3510), (3500, 3642)], 1.5, 1.33, .15), ([(600, 2822), (870, 2915)], 3, 4, .12), ([(1560, 3165), (2160, 3315)], 3, 4, .12), ([(2330, 3355), (2620, 3435)], 3, 4, .12), ([(2720, 3462), (3480, 3668)], 3, 4, .12), ([(1560, 1290), (1450, 1530), (1335, 1780), (1220, 2040)], 3, 4, .12), ([(1650, 1330), (1580, 1500), (1475, 1740), (1385, 1990)], 3, 4, .12)]
+LIGNES = [([(1928, 1143), (2250, 1268), (2662, 1427), (3200, 1647), (3306, 1690), (3694, 1840), (3869, 1915)], 1.5, 1.33, .15), ([(4150, 2290), (4040, 2600), (3940, 2890), (3850, 3120), (3760, 3340)], 3, 1.33, .15), ([(1230, 3010), (1700, 3145), (2100, 3256), (2400, 3338), (2800, 3445), (3000, 3510), (3500, 3642)], 1.5, 1.33, .15), ([(600, 2822), (870, 2915)], 3, 4, .12), ([(1560, 3165), (2160, 3315)], 3, 4, .12), ([(2330, 3355), (2620, 3435)], 3, 4, .12), ([(2720, 3462), (3480, 3668)], 3, 4, .12), ([(1560, 1290), (1450, 1530), (1335, 1780), (1220, 2040)], 3, 4, .12), ([(1650, 1330), (1580, 1500), (1475, 1740), (1385, 1990)], 3, 4, .12)]
+LIGNES[1:2] = [([(4170, 2300), (4092, 2508), (3981, 2796)], 3, 1.33, .15), ([(3982, 2795), (3900, 3007), (3765, 3345)], 40, 0, .15), ([(3738, 3410), (3690, 3532)], 40, 0, .15)]  # quai est : bande continue le long des arrêts
+# Pochoirs lus sur la photo : genre (1 BUS, 2 vélo, 3 flèche, 4 flèche et virage), centre en px, sens de marche
+N_, E_, S_ = (-93, -36), (-36, 93), (97, 26)
+POCHOIRS = [(1, (2184, 1232), N_), (2, (2192, 1217), N_), (1, (2594, 1390), N_), (2, (2601, 1375), N_), (3, (2790, 1470), N_), (1, (3090, 1596), N_), (2, (3097, 1581), N_), (3, (3330, 1684), N_), (1, (3367, 1698), N_), (2, (3374, 1683), N_), (1, (3615, 1796), N_), (2, (3622, 1781), N_), (3, (3862, 1890), N_),
+            (1, (3960, 2810), E_), (2, (3944, 2804), E_), (3, (3930, 2862), E_), (4, (4072, 2610), (36, -93)), (1, (3850, 3089), E_), (2, (3834, 3083), E_), (1, (3767, 3297), E_), (2, (3751, 3291), E_), (1, (3702, 3462), E_), (2, (3687, 3456), E_), (3, (3830, 3242), (36, -93)), (3, (3717, 3515), (36, -93)), (2, (3723, 3532), (36, -93)),
+            (1, (1195, 2981), S_), (2, (1190, 2997), S_), (1, (2128, 3238), S_), (2, (2123, 3254), S_), (3, (2091, 3266), S_), (3, (2531, 3416), S_), (1, (2560, 3362), S_), (2, (2555, 3378), S_), (3, (1540, 3140), S_), (3, (3241, 3560), S_), (1, (3190, 3525), S_)]
+DAMIERS = [((3431, 1718), N_, 14, 6), ((3903, 1902), N_, 8, 6)]
+ZIGZAGS = [[(3877, 3124), (3890, 3147), (3862, 3167), (3868, 3200), (3839, 3215), (3849, 3245), (3820, 3262), (3829, 3292), (3801, 3307), (3810, 3335), (3781, 3352)], [(3675, 1802), (3690, 1803), (3699, 1825), (3725, 1815), (3741, 1838), (3768, 1832)]]
+# Passages posés à la main sur la photo, quand le calage automatique hésite : centre, sens, longueur et largeur en m
+FIXES = [((1727, 1165), (92, 34), 7.5, 4), ((1604, 1048), (-25, 95), 8, 4), ((3757, 3365), (95, 30), 9.5, 3.6), ((3658, 3619), (84, 44), 10, 4.5), ((4049, 1893), (95, 12), 9.4, 4.5), ((2262, 3305), (-25, 95), 11.5, 13)]
 # Parkings souterrains : trou, axe de descente (début, fin en px), profondeur, début du tunnel (fraction)
 RAMPES = [dict(trou=[(1690, 1397), (1745, 1389), (1800, 1391), (1876, 1397), (1862, 1438), (1843, 1481), (1795, 1467), (1745, 1451), (1712, 1428), (1687, 1419)], a=(1692, 1408), b=(1856, 1440), prof=3.0, tunnel=.74, entree=(9, 0)),
           dict(trou=[(1362, 2193), (1410, 2174), (1460, 2153), (1510, 2131), (1543, 2108), (1557, 2150), (1554, 2195), (1541, 2232), (1520, 2218), (1490, 2212), (1450, 2218), (1410, 2236), (1370, 2250)], a=(1366, 2221), b=(1550, 2170), prof=3.1, tunnel=.78, entree=(12, 0))]
@@ -67,6 +72,7 @@ def tracer_net(route):
         if a < 30: continue
         im = Image.new('1', (W * 2, H * 2)); ImageDraw.Draw(im).polygon([tuple(v) for v in q], fill=1); o ^= np.asarray(im)
     d = np.where(o, e(o) - .5, .5 - e(~o)).astype(np.float32) / PM / 2; return nd.gaussian_filter(d.reshape(H, 2, W, 2).mean((1, 3)), .8)
+w_px = lambda p: np.array([X0 + p[0] / 10, Y1 - p[1] / 10])
 def lecteur(sd):
     H, W = sd.shape; return lambda p: nd.map_coordinates(sd, [np.clip((Y1 - np.atleast_2d(p)[:, 1]) * PM - .5, 0, H - 1), np.clip((np.atleast_2d(p)[:, 0] - X0) * PM - .5, 0, W - 1)], order=1)
 def ecarter(q, SD, marge):
@@ -77,7 +83,25 @@ def ecarter(q, SD, marge):
         if d <= -marge: break
         g = np.array([SD(q + [.6, 0])[0] - SD(q - [.6, 0])[0], SD(q + [0, .6])[0] - SD(q - [0, .6])[0]]); q = q - g / (np.linalg.norm(g) + 1e-6) * min(2., d + marge + .05)
     return q
-def caler_passages(SD):
+def sur_photo(lum, SD, c, u, l, la):
+    """Glisse et tourne un passage jusqu'à recouvrir les bandes blanches de la photo (visibles aussi à l'ombre). Renvoie centre, sens, longueur, accord, phase."""
+    a, b = np.meshgrid(np.arange(-4.5, 4.51, .12), np.arange(-la / 2 + .4, la / 2 - .3, .3), indexing='ij'); best = (0,); s = np.arange(0, 16, .1); n0 = np.array([-u[1], u[0]]); k = [(f * e, e) for e in (.9, 1., 1.1, 1.2) for f in np.arange(0, 1, .125)]; on = np.stack([np.where(abs((a - f + e / 2) % e - e / 2) < e / 4, 1., -1.) for f, e in k]).reshape(len(k), -1)
+    for an in np.radians(np.arange(-21, 22, 3)):
+        d = np.array([u[0] * np.cos(an) - u[1] * np.sin(an), u[0] * np.sin(an) + u[1] * np.cos(an)]); n = np.array([-d[1], d[0]])
+        for o in np.arange(-7, 7.1, .4):
+            p = c + n0 * o
+            if SD(p)[0] < .6: continue
+            q = [SD(p + d * sg * s[:, None]) <= 0 for sg in (1, -1)]
+            if not q[0].any() or not q[1].any(): continue
+            A, B = s[q[0].argmax()], s[q[1].argmax()]; m = p + d * (A - B) / 2; L = A + B
+            if L > 18: continue
+            z = m + a.ravel()[:, None] * d + b.ravel()[:, None] * n; v = lum[np.clip(((Y1 - z[:, 1]) * 10).astype(int), 0, lum.shape[0] - 1), np.clip(((z[:, 0] - X0) * 10).astype(int), 0, lum.shape[1] - 1)].reshape(a.shape)
+            v = v - nd.gaussian_filter1d(v, 5, axis=0); v = np.clip(v / (np.abs(v).mean(1, keepdims=True).mean() + 1e-3), -2.5, 2.5); w = (abs(a) < L / 2 - .3).ravel(); v = v.ravel()
+            if w.sum() < 60: continue
+            co = (on[:, w] * v[w]).sum(1) / np.sqrt((v[w] ** 2).sum() * w.sum() + 1e-6); i = int(co.argmax()); note = co[i] - .012 * abs(o) - .1 * abs(an)
+            if note > best[0]: best = (note, m, d, L, float(co[i]), k[i])
+    return best[1:] if len(best) > 1 else None
+def caler_passages(SD, lum):
     """Chaque passage est remis en travers de la chaussée : centré, perpendiculaire aux bords, à la bonne longueur."""
     w = lambda p: np.array([X0 + p[0] / 10, Y1 - p[1] / 10]); R = []
     for c, d, L, la in PASSAGES:
@@ -90,19 +114,33 @@ def caler_passages(SD):
                 if SD(p)[0] < .5 or not a.any() or not b.any(): continue
                 A, B = s[a.argmax()], s[b.argmax()]; l = A + B; co = np.concatenate([SD(p + n * f * la / 2 + u * sg * (e_ - .45))  for f in (-1, 1) for sg, e_ in ((1, A), (-1, B))]); note = l + .25 * abs(o) + 1.2 * abs(an) + 3 * np.abs(co - .45).sum()
                 if best is None or note < best[0]: best = (note, p + u * (A - B) / 2, u, l)
-        if best and 2.6 < best[3] < 22: R.append((best[1], best[2], best[3], la))
+        if best and 2.6 < best[3] < 22: 
+            f = sur_photo(lum, SD, best[1], best[2], best[3], la); ok = f is not None and f[3] > .33; print('passage', c.round(), 'accord avec la photo', f and round(f[3], 2), 'déplacé de', f and round(float(np.linalg.norm(f[0] - best[1])), 1)); R.append((f[0], f[1], f[2], la, f[4]) if ok else (best[1], best[2], best[3], la, None))
         else: print('passage retiré', c.round(), best and round(best[3], 1))
+    for c, d, L, la in FIXES: d = np.array([d[0], -d[1]], float); R.append((w(c), d / np.linalg.norm(d), L, la, None))
     return R
+def suivre(lum, SD, L):
+    """Recale une ligne de voie sur la bande claire la plus proche de la photo (à 90 cm près). Renvoie points et netteté."""
+    p = np.array([(X0 + x / 10, Y1 - y / 10) for x, y in L]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; t = np.arange(0, s[-1], .2); q = np.stack([np.interp(t, s, p[:, i]) for i in (0, 1)], 1); d = nd.gaussian_filter1d(np.gradient(q, axis=0), 15, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True); n = np.stack([-d[:, 1], d[:, 0]], 1)
+    lire = lambda z: nd.map_coordinates(lum, [np.clip((Y1 - z[..., 1]) * 10 - .5, 0, lum.shape[0] - 1), np.clip((z[..., 0] - X0) * 10 - .5, 0, lum.shape[1] - 1)], order=1); o = np.arange(-.9, .91, .1); z = q[:, None] + n[:, None] * o[None, :, None]; v = np.clip(lire(z) - .5 * (lire(z + n[:, None] * .35) + lire(z - n[:, None] * .35)), -.05, .25)
+    v = v - np.median(v, 1, keepdims=True); v = np.where(SD(z.reshape(-1, 2)).reshape(v.shape) > .4, v, -.05); k = 25; m = len(v) // k
+    if m < 2: return p, 0.
+    c = v[:m * k].reshape(m, k, -1).mean(1); e = c[0].copy(); B = []; pen = .012 * abs(o[:, None] - o[None]) / .3
+    for i in range(1, m): g = e[None] - pen; b = g.argmax(1); B.append(b); e = g.max(1) + c[i]
+    j = int(e.argmax()); J = [j]
+    for b in B[::-1]: j = b[j]; J.append(j)
+    J = np.array(J[::-1]); net = float(np.median(c[np.arange(m), J])); dec = nd.gaussian_filter1d(o[J], 1.2); i = np.arange(m) * k + k // 2; r = q[i] + n[i] * dec[:, None]; return np.concatenate([[r[0] - d[i[0]] * t[i[0]]], r, [r[-1] + d[i[-1]] * (t[-1] - t[i[-1]])]]), net
 def main(don, dos):
     H, W = int((Y1 - Y0) * PM), int((X1 - X0) * PM); dess = lambda L, w=W, h=H, f=F: np.asarray((lambda im: (ImageDraw.Draw(im).polygon([(x / f, y / f) for x, y in L], fill=1), im)[1])(Image.new('L', (w, h)))) > 0
     main_ = np.any([dess(L) for L in ROUTES.values()], 0); place = dess(PLACE) & ~main_; plan = np.load(don + '/plan_rues.npy')[::-1]; up = lambda a, r=Image.NEAREST: np.asarray(Image.fromarray(a).resize((W, H), r))
     info = json.load(open(dos + '/infos.json')); mq = np.asarray(Image.open(dos + '/masque.png')); i, j = int((X0 - info['x0']) * 2), int((Y0 - info['y0']) * 2); m = mq[j:j + plan.shape[0], i:i + plan.shape[1]][::-1]; bat = up(m[..., 0] > 200); fait = up((m[..., 0] > 60))
-    db = nd.distance_transform_edt(~bat) / PM; pr = up(plan.astype(np.float32), Image.BILINEAR) > 128; pr &= ~nd.binary_dilation(place, iterations=int(5 * PM)) & (nd.distance_transform_edt(~main_) / PM > 2.6)
+    e = nd.distance_transform_edt; db = e(~bat) / PM
     def lisse(r, s): return nd.gaussian_filter(r.astype(np.float32), s * PM) > .5
-    e = nd.distance_transform_edt; pr = lisse(pr, 1.6); route = main_ | pr; route = e(e(~route) <= 3.2 * PM) > 3.2 * PM; route |= main_; route = lisse(route, .7) & (db > 1.7); route = lisse(route, 1.1) & (db > 1.7); route &= ~nd.binary_erosion(place, iterations=2)
+    main_ &= ~np.any([dess(L) for L in pb.ILOTS], 0); vieux = np.load(don + '/sd_ancien.npy'); loin = nd.distance_transform_edt(~main_) / PM
+    route = main_ | (pb.rues_voisines(don, np.where(loin > 1, vieux, -9), main_) & (db > .5)); route = e(e(~route) <= 3.6 * PM) > 3.6 * PM; route &= ~np.any([dess(L) for L in pb.ILOTS], 0) & ~nd.binary_erosion(place, iterations=2)
     sd = tracer_net(route); route = sd > 0; np.save(don + '/sd_place.npy', sd)
     pieton = lisse((up(plan) == 16) & ~place, 1.6); lab_, n_ = nd.label(pieton); gr_ = np.bincount(lab_.ravel()) > 260 * PM * PM; gr_[0] = False; pieton = gr_[lab_] & (sd < -2) & ~place
-    photo = lisse(nd.binary_dilation(place, iterations=3) & (sd < -2.6) & ~np.any([dess(L) for L in PARVIS], 0), .35)
+    yp, xp = np.mgrid[0:H, 0:W] * 2.; marge = np.where(yp > 2991 + .2805 * (xp - 1296) - 130, 6.0, np.where((yp > 2206) & (xp < 1500), 2.4, .42)); photo = nd.binary_dilation(place, iterations=3) & (sd < -marge) & ~np.any([dess(L) for L in PARVIS], 0); photo = lisse(photo, .35); sdp = nd.gaussian_filter((e(photo) - e(~photo)).astype(np.float32), 1.6) / PM; del yp, xp
     eau = ~fait
     # Marquages : passages relevés, le reste lu sur la photo
     a = np.asarray(Image.open(don + '/place_nette.png')).astype(np.float32) / 255; a = a[:H * F, :W * F].reshape(H, F, W, F, 3).mean((1, 3)); l = a.mean(2); fond = nd.gaussian_filter(l * route, 2.5 * PM) / (nd.gaussian_filter(route.astype(np.float32), 2.5 * PM) + 1e-3); t = (l - fond > .10) & (sd > .45) & (a.max(2) - a.min(2) < .12); lab, n = nd.label(t); mk = np.zeros((H, W), np.float32)
@@ -122,8 +160,8 @@ def main(don, dos):
                 m_ = a_ + u * (s + tr / 2)
                 if all(np.linalg.norm(m_ - np.array(c)) > 45 for c, *_ in PASSAGES): d.polygon([tuple((a_ + u * p + v * 10 * o * la / 2) / F * 2) for p, o in ((s, -1), (s + tr, -1), (s + tr, 1), (s, 1))], fill=255)
                 s += tr + vi
-    mk = np.zeros((H, W), np.uint8); cl = np.where(photo, 255, np.where(pieton, 0, 110))
-    Image.fromarray(np.stack([np.clip(128 + sd * 40, 0, 255), nd.gaussian_filter(cl.astype(np.float32), 1.1), mk], -1).astype(np.uint8)[::-1]).save(dos + '/place_fin.png', optimize=True)
+    mk = np.zeros((H, W), np.uint8); cl = np.where(pieton & (sdp < -1.5), 0, np.clip(183.6 + sdp * 90, 110, 255))
+    Image.fromarray(np.stack([np.clip(128 + sd * 40, 0, 255), np.where(sdp > -1.2, cl, nd.gaussian_filter(cl.astype(np.float32), 1.1)), mk], -1).astype(np.uint8)[::-1]).save(dos + '/place_fin.png', optimize=True)
     apercu = np.stack([np.where(route, .30, np.where(photo, .85, .55)), np.where(route, .30, np.where(photo, .72, .55)), np.where(route, .32, np.where(photo, .58, .53))], -1); apercu[bat] = .15; apercu = np.maximum(apercu, (mk / 255.)[..., None]); Image.fromarray((apercu * 255).astype(np.uint8)).resize((W // 2, H // 2), Image.LANCZOS).save(don + '/relief_apercu.png')
     # Altitude sur le terrain nu
     T = np.load(don + '/place_sol.npz')['T']; idt = Image.new('I', (W, H)); di = ImageDraw.Draw(idt); Q = np.stack([(T[..., 0] - X0) * PM, (Y1 - T[..., 1]) * PM], -1)
@@ -157,45 +195,90 @@ def main(don, dos):
     for L in TERRE: pl_[net(L)] = (92, 84, 62)
     ecart = np.clip(np.stack([nd.gaussian_filter(med[..., i], 14) for i in range(3)], -1).mean(2, keepdims=True) - np.stack([nd.gaussian_filter(pl_[..., i], 14) for i in range(3)], -1).mean(2, keepdims=True), -9, 9); med = pl_ + ecart * .6
     med = np.asarray(Image.fromarray(np.clip(med, 0, 255).astype(np.uint8)).resize((nette.shape[1], nette.shape[0]), Image.BICUBIC)).astype(np.float32); mp = nd.gaussian_filter(np.asarray(Image.fromarray(place).resize((nette.shape[1], nette.shape[0]))).astype(np.float32), 6)[..., None]; nette = np.clip(nette * (1 - mp) + med * mp, 0, 255).astype(np.uint8)
+    if os.path.exists(don + '/sol_reel.png'):  # vraies rues recousues par references_rue.py ; la place garde sa teinte
+        reel = np.asarray(Image.open(don + '/sol_reel.png')); g2 = np.kron(nd.binary_dilation(photo, iterations=1), np.ones((2, 2), bool))[:nette.shape[0], :nette.shape[1]]; nette = np.where(g2[..., None], nette, reel)
     HH, WW = nette.shape[:2]; lots = []
     for a_ in (0, 1):
         for b_ in (0, 1):
             x0, x1, y0, y1 = max(0, WW // 2 * a_ - 6), min(WW, WW // 2 * (a_ + 1) + 6), max(0, HH // 2 * b_ - 6), min(HH, HH // 2 * (b_ + 1) + 6); U = np.stack([((V[..., 0] - X0) * 10 - x0) / (x1 - x0), ((Y1 - V[..., 1]) * 10 - y0) / (y1 - y0)], -1); k = (U.max(1) > 0).all(1) & (U.min(1) < 1).all(1); l_ = cb.Lot(); l_.ajouter(V[k].reshape(-1, 3), np.arange(k.sum() * 3), n[k].repeat(3, 0), (1, 1, 1), (0, 0, 1, 1), (8, 0, 0, 0), U[k].reshape(-1, 2)); lots.append((l_, cb.jpeg(nette[y0:y1, x0:x1], 87)))
     cb.glb(dos + '/places.glb', lots)
-    B = cb.Lot(); lire = lecteur(sd); m_ = 0; PA = caler_passages(lire)
+    B = cb.Lot(); lire = lecteur(sd); m_ = 0; lum_ = np.log(nd.gaussian_filter(np.asarray(Image.open(don + '/place_brute.png'))[..., 1].astype(np.float32), .7) + 6); PA = caler_passages(lire, lum_)
     for q, fe in chaines(P, seg, .25):  # bordure en pierre de 30 cm, face verticale et caniveau de deux rangs de pavés
         q = np.concatenate([q, q[:1]]) if fe else q; t_ = np.gradient(q, axis=0) if not fe else (np.roll(q[:-1], -1, 0) - np.roll(q[:-1], 1, 0))[np.r_[0:len(q) - 1, 0]]; t_ /= np.linalg.norm(t_, axis=1, keepdims=True) + 1e-9; r = np.stack([-t_[:, 1], t_[:, 0]], 1); r *= np.where(lire(q + r * .4) > lire(q - r * .4), 1, -1)[:, None]; u_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; z_ = alt(q); K = len(q); I = (np.arange(K - 1)[:, None] * 2 + [0, 2, 3, 0, 3, 1]).ravel(); haut = np.array([0, 0, 1.])
         for genre, (e0, h0), (e1, h1), nn in ((0, (0, -CREUX - .05), (0, -.02), r), (1, (0, -.02), (-.025, .006), r * .7), (1, (-.025, .006), (-.30, .008), r * 0), (2, (.30, -CREUX + .035), (.0, -CREUX + .022), r * 0)):
             V_ = np.stack([np.c_[q + r * e0, z_ + h0], np.c_[q + r * e1, z_ + h1]], 1).reshape(-1, 3); n_ = np.c_[nn, np.full(K, 0. if genre == 0 else 1.)]; n_ /= np.linalg.norm(n_, axis=1, keepdims=True); v0, v1 = (abs(e0), abs(e1)) if genre else (0, 1); f_ = np.stack([np.c_[u_, np.full(K, v0), np.full(K, genre), np.zeros(K)], np.c_[u_, np.full(K, v1), np.full(K, genre), np.zeros(K)]], 1).reshape(-1, 4); B.ajouter(V_, I, n_.repeat(2, 0), (.42, .41, .39), f_, (0, 0, 0, 0))
         m_ += K
-    for c_, u, l_, la in PA:  # bandes podotactiles, à 45 cm de la bordure
+    for c_, u, l_, la, _ in PA:  # bandes podotactiles, à 45 cm de la bordure
         n_ = np.array([-u[1], u[0]])
         for sg in (1, -1):
             o = c_ + u * sg * (l_ / 2 + .75); v_ = np.array([o + n_ * a * la / 2 + u * sg * b * .30 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
             if (lire(v_) < -.3).all(): B.ajouter(np.c_[v_, alt(v_) + .012], [0, 1, 2, 0, 2, 3], (0, 0, 1), (.62, .61, .57), [[0, 0, 3, 0], [la, 0, 3, 0], [la, .6, 3, 0], [0, .6, 3, 0]], (0, 0, 0, 0))
+    for L in pb.MURETS_PISTE:  # séparateurs de piste cyclable : granit, 28 cm de large, ouverts aux passages
+        q = np.array([w_px(p) for p in L]); s_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; t = np.arange(0, s_[-1], .5); q = np.stack([np.interp(t, s_, q[:, i]) for i in (0, 1)], 1); d = np.gradient(q, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True); n_ = np.stack([-d[:, 1], d[:, 0]], 1); z_ = alt(q) - CREUX
+        ok = np.array([lire(p)[0] > .5 and all(abs((p - c) @ np.array([-u[1], u[0]])) > la / 2 + .5 or abs((p - c) @ u) > l_ / 2 + .5 for c, u, l_, la, _ in PA) for p in q]); K = len(q)
+        I = np.array([[i * 2, i * 2 + 2, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 1] for i in range(K - 1) if ok[i] and ok[i + 1]]).ravel()
+        if not len(I): continue
+        for g_, (e0, h0), (e1, h1), sg in ((0, (.14, 0), (.13, .13), 1), (0, (-.14, 0), (-.13, .13), -1), (1, (-.13, .13), (.13, .13), 0)):
+            V_ = np.stack([np.c_[q + n_ * e0, z_ + h0], np.c_[q + n_ * e1, z_ + h1]], 1).reshape(-1, 3); nn = np.c_[n_ * sg, np.full(K, 1. if sg == 0 else 0.)]; B.ajouter(V_, I, nn.repeat(2, 0), (.42, .41, .39), np.stack([np.c_[t, np.zeros(K), np.full(K, g_), np.zeros(K)], np.c_[t, np.full(K, 1. if g_ == 0 else .26), np.full(K, g_), np.zeros(K)]], 1).reshape(-1, 4), (0, 0, 0, 0))
+    np.save(don + '/passages.npy', np.array([[*c, *u, l_, la] for c, u, l_, la, _ in PA]))
     cb.glb(dos + '/bordures.glb', [(B, None)]); print(m_, 'éléments de bordure,', len(tri), 'triangles de sol')
-    marquer(dos, alt, PA, lire); tremies(dos, alt, TM, mond, dans)
+    marquer(don, dos, alt, PA, lire); tremies(dos, alt, TM, mond, dans)
 
-def marquer(dos, alt, PA, SD):
+def marquer(don, dos, alt, PA, SD):
     """Passages piétons et lignes en vraie géométrie, posés sur la chaussée : bords parfaitement nets."""
-    V, C = [], []; R = np.random.default_rng(6); w = lambda p: np.array([X0 + p[0] / 10, Y1 - p[1] / 10])
-    def quad(c, u, L, l, us):
-        v = np.array([-u[1], u[0]]); n = max(1, int(L / 2.5))
-        for i in range(n): o = c + u * L * ((i + .5) / n - .5); q = np.array([o + u * L / n / 2 * a + v * l / 2 * b for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]); V.append(np.concatenate([q, (alt(q) - CREUX + .045)[:, None]], 1)); C.append([(us, L, l)] * 4)
-    for c, d, L, la in PA:
-        v = np.array([-d[1], d[0]]); us = R.uniform(.05, .35); n = int((L - .1) // 1.0)
+    V, C, G = [], [], []; R = np.random.default_rng(6); M = np.asarray(Image.open(don + '/place_brute.png')); lum = np.power(M[..., 1].astype(np.float32) / 255, 2.2)
+    def usure(c, d, L, la):  # contraste réel entre bandes et bitume, même à l'ombre
+        v = np.array([-d[1], d[0]]); a, b = np.meshgrid(np.arange(-L / 2 + .5, L / 2 - .5, .1), np.arange(-la / 2 + .6, la / 2 - .5, .1)); p = c + a.ravel()[:, None] * d + b.ravel()[:, None] * v; q = lum[np.clip(((Y1 - p[:, 1]) * 10).astype(int), 0, lum.shape[0] - 1), np.clip(((p[:, 0] - X0) * 10).astype(int), 0, lum.shape[1] - 1)]
+        if len(q) < 30: return .4
+        return float(np.clip(1.15 - (np.percentile(q, 85) / (np.percentile(q, 30) + 1e-3) - 1) / 1.2, .10, .46))
+    w = lambda p: np.array([X0 + p[0] / 10, Y1 - p[1] / 10])
+    def quad(c, u, L, l, us, g=0):
+        v = np.array([-u[1], u[0]]); n = 1 if g in (1, 2, 3, 4) else max(1, int(np.ceil(L / 1.1)))
+        for i in range(n): o = c + u * L * ((i + .5) / n - .5); q = np.array([o + u * L / n / 2 * a + v * l / 2 * b for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]); V.append(np.concatenate([q, (alt(q) - CREUX + .05)[:, None]], 1)); C.append([(us, L, l)] * 4); G.append([[0, 0, g, 0], [1, 0, g, 0], [1, 1, g, 0], [0, 1, g, 0]])
+    for c, d, L, la, ph in PA:
+        v = np.array([-d[1], d[0]]); us = usure(c, d, L, la); n = int((L - .1) // 1.0) + (ph is not None)
         for k in range(n):
-            o = c + d * (k - (n - 1) / 2); l0 = la
+            t = k - (n - 1) / 2 if ph is None else (np.floor((-(L / 2 - .4) - ph[0]) / ph[1]) + 1 + k) * ph[1] + ph[0]
+            if abs(t) > L / 2 - .55: continue
+            o = c + d * t; l0 = la
             while l0 > 1.5 and (SD(np.array([o + v * f * l0 / 2 + d * g * .25 for f in (-1, 1) for g in (-1, 1)])) < .34).any(): l0 -= .2
             if l0 > 1.5: quad(o, v, l0, .5, us)
-    for L, tr, vi, la in LIGNES:
+    ll = np.log(nd.gaussian_filter(M[..., 1].astype(np.float32), .6) + 6); faites = []
+    for L, tr, vi, la in LIGNES:  # la ligne suit la vraie bande ; absente de la photo, elle n'est pas posée
+        P, net = suivre(ll, SD, L); proche = faites and np.median(np.linalg.norm(P[:, None] - np.concatenate(faites)[None], axis=2).min(1)) < 1.2; print('ligne', L[0], 'netteté', round(net, 3), 'double' if proche else '')
+        if net < .006 or proche: continue
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; T_ = np.arange(0, s[-1], .5); F_ = np.stack([np.interp(T_, s, P[:, i]) for i in (0, 1)], 1); faites.append(F_); en = lambda x: np.array([np.interp(x, s, P[:, 0]), np.interp(x, s, P[:, 1])]); us = R.uniform(.15, .3); x = 0.
+        while x < s[-1]:
+            fin = min(x + tr, s[-1]); a = x
+            while a < fin - .05:
+                b = min(a + 1.5, fin); A, Z = en(a), en(b); m = (A + Z) / 2; a = b
+                if SD(m)[0] > .5 and all(abs((m - c) @ np.array([-d[1], d[0]])) > pl / 2 + .5 or abs((m - c) @ d) > pL / 2 + .5 for c, d, pL, pl, _ in PA): quad(m, (Z - A) / np.linalg.norm(Z - A), np.linalg.norm(Z - A) + .01, la, us)
+            x = fin + max(vi, .001)
+    TAILLE = {1: (1.7, 2.2), 2: (1.1, 1.1), 3: (3.0, .9), 4: (3.0, 1.5)}
+    for x_, y_, d in pb.VELOS: POCHOIRS.append((2, (x_, y_), d))
+    for L, tr, vi, la in pb.LIGNES_PISTE:
+        q = np.array([w(p) for p in L]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; en = lambda x: np.array([np.interp(x, s, q[:, 0]), np.interp(x, s, q[:, 1])]); x = 0.
+        while x < s[-1]:
+            fin = min(x + tr, s[-1]); a = x
+            while a < fin - .05:
+                b_ = min(a + 1.5, fin); A, Z = en(a), en(b_); m = (A + Z) / 2; a = b_
+                if SD(m)[0] > .5 and all(abs((m - c) @ np.array([-d[1], d[0]])) > pl / 2 + .5 or abs((m - c) @ d) > pL / 2 + .5 for c, d, pL, pl, _ in PA): quad(m, (Z - A) / np.linalg.norm(Z - A), np.linalg.norm(Z - A) + .01, la, .2)
+            x = fin + max(vi, .001)
+    for g, c, d in POCHOIRS:
+        c = w(c); d = np.array([d[0], -d[1]], float); d /= np.linalg.norm(d)
+        if SD(c)[0] < .5: print('pochoir hors chaussée', g, c.round()); continue
+        quad(c, d, *TAILLE[g], R.uniform(.12, .34), g)
+    for c, d, nx, ny in DAMIERS:
+        c = w(c); d = np.array([d[0], -d[1]], float); d /= np.linalg.norm(d); v = np.array([-d[1], d[0]])
+        for i in range(nx):
+            for j in range(ny):
+                q = c + d * (i - (nx - 1) / 2) * .5 + v * (j - (ny - 1) / 2) * .5
+                if (i + j) % 2 and SD(q)[0] > .35: quad(q, d, .5, .5, .35)
+    for L in ZIGZAGS:
         for a, b in zip(L, L[1:]):
-            a, b = w(a), w(b); lo = np.linalg.norm(b - a); u = (b - a) / lo; s = 0
-            while s + tr < lo:
-                m = a + u * (s + tr / 2)
-                if all(np.linalg.norm(m - c) > 4.8 for c, *_ in PA) and SD(m)[0] > .7: quad(m, u, tr, la, R.uniform(.1, .5))
-                s += tr + vi
-    V, C = np.array(V, np.float32).reshape(-1, 3), np.array(C, np.float32).reshape(-1, 3); m = len(V) // 4; l = cb.Lot(); l.ajouter(V, (np.arange(m)[:, None] * 4 + [0, 1, 2, 0, 2, 3]).ravel(), (0, 0, 1), C, np.tile([[0, 0, 0, 0], [1, 0, 0, 0], [1, 1, 0, 0], [0, 1, 0, 0]], (m, 1)), (0, 0, 0, 0)); cb.glb(dos + '/marques_place.glb', [(l, None)])
+            a, b = w(a), w(b); lo = np.linalg.norm(b - a)
+            if SD((a + b) / 2)[0] > .3: quad((a + b) / 2, (b - a) / lo, lo, .12, .5, 5)
+    V, C = np.array(V, np.float32).reshape(-1, 3), np.array(C, np.float32).reshape(-1, 3); m = len(V) // 4; l = cb.Lot(); l.ajouter(V, (np.arange(m)[:, None] * 4 + [0, 1, 2, 0, 2, 3]).ravel(), (0, 0, 1), C, np.array(G, np.float32).reshape(-1, 4), (0, 0, 0, 0)); cb.glb(dos + '/marques_place.glb', [(l, None)])
 def tremies(dos, alt, TM, mond, dans):
     """Rampes de parking, escaliers et patio du métro, avec murs, parapets et garde-corps."""
     l = cb.Lot(); BET, CLAIR, SOMBRE, BIT, FER, BLANC, BLEU, ROUGE = (.36, .34, .30), (.50, .47, .41), (.004, .004, .005), (.085, .085, .088), (.012, .013, .015), (.62, .62, .60), (.010, .060, .32), (.45, .02, .02)

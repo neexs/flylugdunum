@@ -28,3 +28,15 @@ La zone est définie par `ZONE_PHOTO` dans `convertir_batiments.py`. Ordre compl
 Les rampes de parking, escaliers du métro et teintes de la place sont décrits en tête de `creer_relief_sol.py`. Après ce script : `creer_mobilier.py` puis `creer_arbres.py`, qui utilisent `donnees/sol_place.npy`. `ZONE_FACADES` (dans `convertir_batiments.py`) délimite les immeubles en vraie photo.
 
 `creer_pavillons.py donnees lyon-vol/batiments` modélise les deux pavillons et les kiosques de Bellecour, après `creer_relief_sol.py`. Ce dernier lisse les trottoirs, recale les passages piétons et écrit `donnees/sd_place.npy`, qui sert à garder mobilier et lampadaires hors de la chaussée.
+
+Rues de Bellecour : `creer_relief_sol.py`, puis `references_rue.py donnees lyon-vol/batiments` (bitume et trottoirs recousus avec la vraie photo aérienne, `donnees/sol_reel.png` et `matieres/route_d.webp`, `pave_d.webp`), puis de nouveau `creer_relief_sol.py`, enfin `compresser.py lyon-vol/batiments places bordures`. Les passages piétons et les lignes se calent seuls sur la photo ; `FIXES`, `POCHOIRS`, `DAMIERS` et `ZIGZAGS`, en tête de `creer_relief_sol.py`, sont relevés à la main. `creer_pochoirs.py lyon-vol/matieres` dessine BUS, vélo et flèches.
+
+Plan, carte et mobilier (décembre 2026) :
+
+- `plan_bellecour.py` : bords de rue droits, terre-pleins, pistes cyclables. C'est le fichier à recopier pour un autre quartier.
+- `lire_osm.py REPONSE.json donnees/osm_bellecour.json` : extrait la carte récente (la requête est en tête du fichier).
+- `modeles_rue.py` : feux, abribus, colonnes Morris, barrières, terrasses, mâts… `creer_mobilier.py` les pose d'après la carte.
+- Chaîne complète après un changement de tracé : `creer_relief_sol.py`, `references_rue.py`, `creer_relief_sol.py`, `creer_arbres.py`, `creer_rues.py`, `creer_sol.py sol`, `creer_chaussees.py`, `creer_mobilier.py`, `compresser.py`.
+- `rues_voisines()` lit `donnees/sd_ancien.npy`, copie du premier relevé automatique des rues.
+
+La démarche complète est dans [METHODE.md](../METHODE.md).

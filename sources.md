@@ -18,12 +18,14 @@ Matières photographiées, licence CC0 (usage libre, sans obligation de citer), 
 
 | Matière | Source | Usage |
 |---|---|---|
-| [asphalt_02](https://polyhaven.com/a/asphalt_02), [asphalt_04](https://polyhaven.com/a/asphalt_04) | Poly Haven | Chaussée et trottoirs |
+| [asphalt_02](https://polyhaven.com/a/asphalt_02), [asphalt_04](https://polyhaven.com/a/asphalt_04) | Poly Haven | Plus utilisées : remplacées par les vraies rues de la photo aérienne |
 | [gravel_floor](https://polyhaven.com/a/gravel_floor) | Poly Haven | Sol de la place Bellecour |
 | [plaster_grey_04](https://polyhaven.com/a/plaster_grey_04), [sandstone_blocks_08](https://polyhaven.com/a/sandstone_blocks_08) | Poly Haven | Enduits et pierre des rez-de-chaussée |
 | [clay_roof_tiles_02](https://polyhaven.com/a/clay_roof_tiles_02), [roof_slates_03](https://polyhaven.com/a/roof_slates_03) | Poly Haven | Tuiles et ardoises |
 | [japanese_sycamore](https://polyhaven.com/a/japanese_sycamore) | Poly Haven | Écorce des arbres |
 | [LeafSet024](https://ambientcg.com/view?id=LeafSet024), [LeafSet025](https://ambientcg.com/view?id=LeafSet025) | ambientCG | Feuilles des arbres |
+
+Carte récente de Bellecour (rues, pistes cyclables, feux, lampadaires, mobilier) : © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright), licence ODbL, extraite par l'API Overpass le 31/12/2026.
 
 Pavillons de la place Bellecour : emprises de la maquette 2018, proportions et décor observés sur les photos de [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Office_du_tourisme_de_Lyon) (aucune photo reprise dans le jeu). Histoire : [LyonMag](https://www.lyonmag.com/article/154437/le-pavillon-de-bellecour-a-lyon-174-ans-d-histoire-partis-en-fumee), [Office du tourisme](https://www.visiterlyon.com/decouvrir/sites-et-monuments/sites-et-monuments-remarquables/les-pavillons-de-la-place-bellecour).
 

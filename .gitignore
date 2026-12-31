@@ -3,6 +3,11 @@ donnees/*
 !donnees/arbres.json
 !donnees/arbres_ajoutes.json
 !donnees/routes.json
+# Modèles bruts, publiés en version compressée (.z) par outils/compresser.py
+lyon-vol/batiments/murs_*.glb
+lyon-vol/batiments/toits.glb
+lyon-vol/batiments/sol.glb
+lyon-vol/batiments/monuments.glb
 # Local
 .claude/
 questions-test.md

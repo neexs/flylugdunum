@@ -1,4 +1,5 @@
 // Arbres de l'inventaire de la Métropole, et sol de secours là où l'ancien maillage est découpé.
+import { lireModele } from './leger.js';
 const C = window.Cesium;
 const PRES = 230; // mètres : au-delà, version allégée
 
@@ -81,9 +82,9 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   });
   const objPres = shaderObjet(false), objLoin = shaderObjet(true);
   const pres = shaderArbre(0), loin = shaderArbre(1), etat = { visible: false, cases: [], fixes: [] };
-  const charger = (url, customShader, shadows = C.ShadowMode.DISABLED) => C.Model.fromGltfAsync({ url, modelMatrix: enu, upAxis: C.Axis.Z, forwardAxis: C.Axis.X, customShader, enablePick: false, shadows, show: false })
+  const charger = async (url, customShader, shadows = C.ShadowMode.DISABLED) => C.Model.fromGltfAsync({ ...(url.endsWith('.z') ? { gltf: await lireModele(url), basePath: url } : { url }), modelMatrix: enu, upAxis: C.Axis.Z, forwardAxis: C.Axis.X, customShader, enablePick: false, shadows, show: false })
     .then((m) => { scene.primitives.add(m); return m; });
-  const pret = Promise.all([charger('batiments/arbres_loin.glb', loin), charger('batiments/sol.glb', shaderSol, C.ShadowMode.RECEIVE_ONLY), charger('batiments/objets_loin.glb', objLoin), ...['arbres', 'objets'].map((n) => fetch(`batiments/${n}.json`).then((r) => r.json()))]).then(([a, s, o, ja, jo]) => {
+  const pret = Promise.all([charger('batiments/arbres_loin.glb', loin), charger('batiments/sol.glb.z', shaderSol, C.ShadowMode.RECEIVE_ONLY), charger('batiments/objets_loin.glb', objLoin), ...['arbres', 'objets'].map((n) => fetch(`batiments/${n}.json`).then((r) => r.json()))]).then(([a, s, o, ja, jo]) => {
     etat.fixes = [a, s, o];
     const cases = (j, nom, shader) => j.cases.map(([x, y]) => ({ x: (x + 0.5) * j.taille, y: (y + 0.5) * j.taille, url: `batiments/${nom}/${x}_${y}.glb`, shader, m: null, demande: false }));
     etat.cases = [...cases(ja, 'arbres', pres), ...cases(jo, 'objets', objPres)];

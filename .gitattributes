@@ -4,3 +4,5 @@
 *.bin binary
 *.png binary
 *.jpg binary
+*.z binary
+*.sh text eol=lf

@@ -1,6 +1,7 @@
 // Bâtiments « propres » : murs plans de la maquette 2018, façades redessinées, toits en photo redressée.
 // Le photomaillage est découpé à leur emplacement, et reprend la main au loin.
 import { creerArbres } from './arbres.js';
+import { lireModele } from './leger.js';
 const C = window.Cesium;
 export const PORTEE = 1100; // mètres, au-delà : photomaillage
 
@@ -199,7 +200,8 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
     const tex = () => new C.TextureUniform({ typedArray: pixels, width: im.width, height: im.height, repeat: false, minificationFilter: C.TextureMinificationFilter.LINEAR });
     shaderVille.setUniform('uMasque', tex()); shaderVille.setUniform('uZone', zone); arbres.masque(zone, tex()); await carteLampes(zone);
   }
-  const charger = (url) => C.Model.fromGltfAsync({ url, modelMatrix: enu, upAxis: C.Axis.Z, forwardAxis: C.Axis.X, customShader: shader, backFaceCulling: false, enablePick: false, shadows: C.ShadowMode.ENABLED })
+  // basePath distinct : CesiumJS s'en sert pour ne pas confondre les modèles dans son cache.
+  const charger = async (url) => C.Model.fromGltfAsync({ gltf: await lireModele(url + '.z'), basePath: url, modelMatrix: enu, upAxis: C.Axis.Z, forwardAxis: C.Axis.X, customShader: shader, backFaceCulling: false, enablePick: false, shadows: C.ShadowMode.ENABLED })
     .then((m) => new Promise((ok, ko) => { scene.primitives.add(m); etat.modeles.push(m); m.errorEvent.addEventListener(ko); m.readyEvent.addEventListener(ok); }));
   Promise.all([arbres.pret, masque(), charger('batiments/murs_1.glb'), charger('batiments/murs_2.glb'), charger('batiments/toits.glb'), charger('batiments/monuments.glb')])
     .then(() => { etat.pret = true; maj(); })

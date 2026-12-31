@@ -8,6 +8,10 @@ Survol de Lyon et Villeurbanne à l'échelle 1:1, à la troisième personne, dan
 
 ## Jouer
 
+**En ligne : <https://neexs.github.io/lyon-vol-libre/>** (ordinateur avec carte graphique dédiée ; le premier chargement dépasse 90 Mo)
+
+### Sur son ordinateur
+
 Il faut Windows, [Python 3](https://www.python.org/downloads/), Chrome ou Edge, une connexion internet et, de préférence, une carte graphique dédiée.
 
 1. Télécharger ou cloner ce dépôt.

@@ -9,6 +9,8 @@
 
 5. `python outils/creer_sol.py sol donnees/lyon-2e-2018/LYON_2EME_2018.zip donnees lyon-vol/batiments` : sol en photo aérienne nettoyée, masque final, carte des lumières
 
+6. `python outils/compresser.py lyon-vol/batiments` : compression sans perte, **à relancer après toute étape 1, 2 ou 5**. Le jeu ne lit que les fichiers `.glb.z`.
+
 Les arbres absents de l'inventaire sont dans `donnees/arbres_ajoutes.json`, lu par l'étape 2. Pour les rechercher à nouveau : effacer ce fichier, lancer l'étape 2, puis `python outils/creer_sol.py arbres donnees lyon-vol/batiments`, puis les étapes 2, 4 et 5.
 
 Relancer l'étape 1 ou 2 oblige à relancer les étapes 4 et 5.

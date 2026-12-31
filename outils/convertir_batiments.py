@@ -342,7 +342,7 @@ def main(arch, sortie):
                 toits[a].ajouter(v, tri, n, (1, 1, 1), f4, (2, 1 if tuile else 0, gr, 0), T)
             else: murs.ajouter(v, tri, n, lin(np.array([.55, .36, .28])), f4, (2, 1, gr, 0))
     print(nf, 'façades avec fenêtres,', nc, 'cheminées,', nb, 'balcons,', nl, 'lucarnes')
-    m2 = Lot(); k = next(k for k in range(len(murs.v)) if sum(map(len, murs.v[:k + 1])) > murs.n / 2); d = sum(map(len, murs.v[:k])); m2.v, m2.i, m2.n = murs.v[k:], [i - d for i in murs.i[k:]], murs.n - d; murs.v, murs.i, murs.n = murs.v[:k], murs.i[:k], d
+    m2 = Lot(); cu = np.cumsum([0] + [len(v) for v in murs.v]); k = int(np.searchsorted(cu, murs.n / 2)); d = int(cu[k]); m2.v, m2.i, m2.n = murs.v[k:], [i - d for i in murs.i[k:]], murs.n - d; murs.v, murs.i, murs.n = murs.v[:k], murs.i[:k], d
     glb(sortie + '/murs_1.glb', [(murs, None)]); glb(sortie + '/murs_2.glb', [(m2, None)]); glb(sortie + '/toits.glb', [(l, jpeg(a)) for l, a in zip(toits, pl)])  # deux fichiers : GitHub refuse plus de 100 Mo
     # Monuments : leurs propres photos
     par = {}

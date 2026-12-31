@@ -285,7 +285,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
     vec2 k = (p.xy - uZone.xy) / uZone.zw;
     if (all(greaterThan(k, vec2(0.0))) && all(lessThan(k, vec2(1.0)))) {
       vec3 q = texture(uMasque, k).rgb;
-      if (q.g > 0.5 || q.r > 0.2) discard; // tout le sol y est refait
+      if (q.r > 0.2) discard; // tout le sol y est refait
     }
   }
   if (uReel < 0.5) return;
@@ -375,7 +375,10 @@ export function installerRealisme(scene) {
   const reglage = {
     get ombres() { return scene.shadowMap.enabled; },
     set ombres(x) { scene.shadowMap.enabled = x; },
-    batiments: nouv,
+    batiments: nouv, enuInverse: ENU_INV, camera: () => cam,
+    // Vrai si ce point est dans la zone refaite, où l'on peut descendre dans les rues.
+    decorIci: (lon, lat) => { if (!nouv.pret || !nouv.actif || !nouv.couvert) return false; const p = C.Matrix4.multiplyByPoint(ENU_INV, C.Cartesian3.fromRadians(lon, lat, 215), new C.Cartesian3()); return nouv.couvert(p.x - 3, p.y - 3, p.x + 3, p.y + 3); },
+    presDuDecor: (lon, lat) => { const p = C.Matrix4.multiplyByPoint(ENU_INV, C.Cartesian3.fromRadians(lon, lat, 215), new C.Cartesian3()); return p.x > -2600 && p.x < 1300 && p.y > -4400 && p.y < 1500; },
     get actif() { return etat.actif; },
     set actif(x) { etat.actif = x; chaine.enabled = x; scene.skyAtmosphere.show = !x; shaderVille.setUniform('uReel', x ? 1 : 0); },
     get reflets() { return etat.reflets; },

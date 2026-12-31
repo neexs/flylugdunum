@@ -1,5 +1,6 @@
 import { creerHeros } from './heros.js';
 import { AMBIANCES, creerAmbiance } from './ambiances.js';
+import { allegerVille } from './allegement.js';
 import { installerRealisme, shaderVille } from './realisme.js';
 const C = window.Cesium;
 const $ = (id) => document.getElementById(id);
@@ -14,6 +15,7 @@ const V = {
   lateral: 18, vertical: 20,
   inertie: 1.5,       // plus grand = plus réactif
   plancher: 22,       // mètres gardés au-dessus des toits et du sol
+  plancherDecor: 5,   // idem sur la Presqu'île refaite : on peut voler dans les rues
   plafond: 2500,
   souris: 0.0021,
 };
@@ -59,6 +61,7 @@ vue.clock.currentTime = C.JulianDate.fromIso8601('2023-08-08T13:00:00Z');
 vue.clock.shouldAnimate = false;
 
 const rendu = installerRealisme(scene);
+let attente = false, allege = null;
 let villePrete = false, ville = null, nbErreursTuiles = 0;
 async function chargerVille() {
   ville = await C.Cesium3DTileset.fromUrl(URL_VILLE, {
@@ -69,15 +72,18 @@ async function chargerVille() {
     dynamicScreenSpaceError: true,
     customShader: shaderVille,
   });
+  // Près de la Presqu'île, la ville reste sommaire le temps que le décor refait arrive : il en cache l'essentiel.
+  const nouveau = rendu.batiments;
+  if (rendu.presDuDecor(j.lon, j.lat)) { attente = true; ville.maximumScreenSpaceError = 96; }
+  nouveau.fini.then(() => {
+    if (nouveau.couvert) allege = allegerVille(ville, { enuInverse: rendu.enuInverse, couvert: nouveau.couvert, portee: 900, actif: () => nouveau.pret && nouveau.actif, camera: rendu.camera });
+    if (attente) { attente = false; ville.maximumScreenSpaceError = 16; }
+  });
   ville.tileFailed.addEventListener((e) => { nbErreursTuiles++; if (nbErreursTuiles < 4) console.warn('Tuile en erreur', e.url, e.message); });
   ville.initialTilesLoaded.addEventListener(() => { villePrete = true; });
   ville.shadows = C.ShadowMode.DISABLED;
   scene.primitives.add(ville);
 }
-chargerVille().catch((e) => {
-  console.error(e);
-  $('erreur').textContent = "La maquette de Lyon ne répond pas. Vérifie la connexion, puis recharge la page.";
-});
 
 // ---------- État ----------
 const heros = creerHeros($('heros'));
@@ -100,6 +106,10 @@ LIEUX.forEach((l, i) => {
   $('lieux').append(b);
 });
 aller(0);
+chargerVille().catch((e) => {
+  console.error(e);
+  $('erreur').textContent = "La maquette de Lyon ne répond pas. Vérifie la connexion, puis recharge la page.";
+});
 
 const ambiance = creerAmbiance();
 let messageFin = 0;
@@ -192,7 +202,7 @@ function hauteurVille(s) { // toits, arbres ou sol, s secondes plus loin sur la 
   }
   return m;
 }
-let dernierRelief = -1;
+let dernierRelief = -1, garde = V.plancher;
 function voler(dt) {
   const c = enJeu ? lireCommandes() : { av: 0, lat: 0, vert: 0, boost: 0, rx: 0, ry: 0 };
   const capAvant = j.cap;
@@ -215,10 +225,11 @@ function voler(dt) {
   }
   const ici = hauteurVille(0);
   if (ici !== undefined) { j.sol = ici; j.solConnu = true; }
+  garde += ((rendu.decorIci(j.lon, j.lat) ? V.plancherDecor : V.plancher) - garde) * Math.min(1, dt * 1.5);
   for (let s = 0; s <= 2.8; s += 0.2) {
     const z = s ? hauteurVille(s) : ici;
     if (z === undefined) continue;
-    const manque = z + V.plancher - j.h;
+    const manque = z + garde - j.h;
     if (manque > 0) j.v[2] = Math.max(j.v[2], Math.min(manque / Math.max(s, 0.45), 150));
   }
   if (j.h > V.plafond) j.v[2] = Math.min(j.v[2], 0);
@@ -322,7 +333,7 @@ function regler(sse, ech) {
   if (ech !== echelle) vue.resolutionScale = echelle = ech;
 }
 function adapterQualite() {
-  if (!ville || document.hidden || temps < 6 || temps < bloque) return;
+  if (!ville || attente || document.hidden || temps < 6 || temps < bloque) return;
   const sse = ville.maximumScreenSpaceError;
   lent = ips < 40 ? lent + 1 : 0;
   rapide = ips > 55 ? rapide + 1 : 0;
@@ -368,4 +379,4 @@ function boucle(t) {
   hud(t, vit, brut);
 }
 requestAnimationFrame(boucle);
-window.vol = { changerAmbiance, ambiance, heros, j, relief, V, touches, aller, scene, rendu, get ville() { return ville; }, get ips() { return ips; }, get erreurs() { return nbErreursTuiles; } };
+window.vol = { get allege() { return allege; }, changerAmbiance, ambiance, heros, j, relief, V, touches, aller, scene, rendu, get ville() { return ville; }, get ips() { return ips; }, get erreurs() { return nbErreursTuiles; } };

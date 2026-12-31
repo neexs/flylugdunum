@@ -1,7 +1,7 @@
 @echo off
 rem Lance le jeu dans une fenetre Chrome dediee, sur la carte graphique performante.
 cd /d "%~dp0"
-start "Serveur Lyon en vol libre" /min python serveur.py 8421
+start "Serveur Fly Lugdunum" /min python serveur.py 8421
 set "NAV=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
 if not exist "%NAV%" set "NAV=%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"
 timeout /t 2 /nobreak >nul 2>&1

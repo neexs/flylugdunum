@@ -1,5 +1,5 @@
 """Compresse sans perte les modèles du décor : murs_1.glb -> murs_1.glb.z, relu au bit près par lyon-vol/leger.js.
-Usage : python compresser.py DOSSIER   (dernière étape, après creer_sol.py)
+Usage : python compresser.py DOSSIER [MODELE...]   (dernière étape, après creer_sol.py)
 
 Format .z (gzip) : longueur de l'en-tête, en-tête JSON (blocs), blocs. Un bloc « p » de pas n est rangé octet par octet
 (tous les 1ers octets, puis les 2es...), chaque octet étant la différence avec celui de l'élément précédent."""
@@ -48,12 +48,12 @@ def partager(dos):
         o.extend(b'\0' * (-len(o) % 4)); J['buffers'] = [{'byteLength': len(o)}, {'byteLength': len(com), 'uri': '../arbres.bin'}]; j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
         g = struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(o)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(o), b'BIN\0') + bytes(o); open(f'{dos}/arbres/{n}', 'wb').write(g); t += len(g)
     print(f'arbres : {len(F)} cases, {t / 1e6:.1f} Mo + commun {len(com) / 1e6:.1f} Mo')
-def main(dos):
-    partager(dos); noms = [n + '.glb' for n in ('murs_1', 'murs_2', 'toits', 'sol', 'monuments')]; av = ap = 0
+def main(dos, *seuls):
+    partager(dos); noms = [n + '.glb' for n in seuls or ('murs_1', 'murs_2', 'toits', 'sol', 'monuments', 'marquages', 'places')]; av = ap = 0
     for n in noms:
         b = open(f'{dos}/{n}', 'rb').read(); B = blocs(b); D = [coder(d, p) if k == 'p' else d for k, _, p, d in B]
         assert b''.join(decoder(d, p) if k == 'p' else d for (k, _, p, _), d in zip(B, D)) == b, n
         t = json.dumps([[k, l, p] for k, l, p, _ in B], separators=(',', ':')).encode(); z = gzip.compress(struct.pack('<I', len(t)) + t + b''.join(D), 9, mtime=0); open(f'{dos}/{n}.z', 'wb').write(z)
         av += len(b); ap += len(z); print(f'{n:18} {len(b) / 1e6:7.1f} Mo -> {len(z) / 1e6:6.1f} Mo   images {sum(l for k, l, _, _ in B if k == "b") / 1e6:5.1f} Mo   sha256 {hashlib.sha256(b).hexdigest()[:12]}')
     print(f'total {av / 1e6:.1f} -> {ap / 1e6:.1f} Mo')
-if __name__ == '__main__': main(sys.argv[1])
+if __name__ == '__main__': main(*sys.argv[1:])

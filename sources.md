@@ -1,4 +1,4 @@
-# Lyon en vol libre : sources
+# Fly Lugdunum : sources
 
 Vérifié le 28/12/2026. « LO 2.0 » = Licence Ouverte / Open Licence 2.0 d'Etalab : usage commercial autorisé, à condition de citer la source et sa date.
 
@@ -9,7 +9,7 @@ Vérifié le 28/12/2026. « LO 2.0 » = Licence Ouverte / Open Licence 2.0 d'Eta
 | [Photomaillage 3D de la Métropole de Lyon](https://www.data.gouv.fr/datasets/photomaillage-3d-de-la-metropole-de-lyon) (photos de l'été 2023) | Métropole de Lyon | LO 2.0 | La ville en 3D, la carte des hauteurs qui évite les collisions, et la position des voitures et poteaux |
 | [Maquettes 3D texturées 2018](https://www.data.gouv.fr/datasets/maquettes-3d-texturees-2018-des-communes-de-la-metropole-de-lyon), Lyon 2e ([archive, 3,1 Go](https://download.data.grandlyon.com/files/grandlyon/imagerie/2018/maquette/LYON_2EME_2018.zip)) | Métropole de Lyon | LO 2.0 | Immeubles, monuments et sol de la Presqu'île (`lyon-vol/batiments/`, produits par `outils/convertir_batiments.py`) |
 | [Arbres d'alignement](https://www.data.gouv.fr/datasets/arbres-dalignement-de-la-metropole-de-lyon) | Métropole de Lyon | LO 2.0 | Position, essence, hauteur et diamètre des arbres (`outils/creer_arbres.py`) |
-| BD TOPO, couche `troncon_de_route` | IGN | LO 2.0 | Tracé et largeur des rues, pour repérer et orienter les voitures (`outils/detecter_rues.py`, `outils/creer_rues.py`) |
+| BD TOPO, couche `troncon_de_route` | IGN | LO 2.0 | Tracé, largeur, voies et accès des rues : placement des voitures, dessin des chaussées, trottoirs et marquages (`outils/creer_rues.py`, `outils/creer_chaussees.py`) |
 | BD TOPO, couche `surface_hydrographique` ([fiche](https://inspire-geoportal.ec.europa.eu/srv/api/records/IGNF_BD-TOPO)) | IGN | LO 2.0 | Tracé et altitude du Rhône, de la Saône et des plans d'eau (`lyon-vol/eau.json`) |
 | [CesiumJS 1.148.1](https://www.npmjs.com/package/cesium/v/1.148.1) | Cesium | Apache 2.0 | Affichage de la ville |
 | [Three.js 0.188.0](https://www.npmjs.com/package/three/v/0.188.0) | Auteurs de Three.js | MIT | Affichage du personnage |

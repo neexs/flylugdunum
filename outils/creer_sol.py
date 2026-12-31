@@ -1,5 +1,6 @@
 """Sol propre de toute la zone, arbres oubliés et carte des lumières de rue.
 Usage : python creer_sol.py arbres DONNEES DOSSIER            -> donnees/arbres_ajoutes.json (puis relancer creer_arbres et creer_rues)
+        python creer_sol.py places ARCHIVE.zip DONNEES DOSSIER -> places.glb, photo fine des grandes places
         python creer_sol.py sol ARCHIVE.zip DONNEES DOSSIER   -> sol.glb, masque.png complété (rouge 70 = sol refait), lumieres.png"""
 import sys, os, io, re, json, zipfile
 from multiprocessing import Pool
@@ -28,22 +29,25 @@ def cmd_arbres(don, dos):
     for y, x in zip(yy, xx): t = float(h[max(0, y - 6):y + 7, max(0, x - 6):x + 7].max()); L.append([float(mn[0] + (x + .5) * PAS), float(mn[1] + (y + .5) * PAS), t, float(np.clip(t * .62, 2.5, 9))])
     json.dump(L, open(don + '/arbres_ajoutes.json', 'w')); print(len(L), 'arbres hors inventaire,', int(bati.sum()), 'volumes bâtis gardés')
 
+def flou_rapide(x, s):
+    x = x.astype(np.float32); f = 1 if s < 4 else 2 if s < 10 else 8 if s < 30 else 16
+    if f == 1: return nd.gaussian_filter(x, s, truncate=2.5)
+    h, w = x.shape; y = np.pad(x, ((0, -h % f), (0, -w % f)), 'edge'); y = y.reshape(y.shape[0] // f, f, y.shape[1] // f, f).mean((1, 3)); y = nd.gaussian_filter(y, s / f, truncate=2.5)
+    return np.asarray(Image.fromarray(y).resize((y.shape[1] * f, y.shape[0] * f), Image.BILINEAR))[:h, :w]
+def eclaircir(a):
+    """Photo à 24 cm sans ombres ni feuillage : ce qui est nettement plus sombre que le sol éclairé voisin prend sa couleur."""
+    a = a.astype(np.float32); l = a.mean(2); g = flou_rapide; m = g(l, 45); cl = l > m; w = g(cl, 45) + 1e-3; ref = g(l * cl, 45) / w
+    mal = (l < .76 * ref) | (a[..., 1] - (a[..., 0] + a[..., 2]) / 2 > 3.5); mal = nd.binary_dilation(mal, np.ones((3, 3)), 2); bon = ~mal; o = a.copy(); w1, w2, w3 = g(bon, 5), g(bon, 18), g(bon, 60)
+    for c in range(3):
+        x = a[..., c] * bon; f = (g(x, 60) + .5) / (w3 + .004); f = (g(x, 18) + f * .04) / (w2 + .04); f = (g(x, 5) + f * .06) / (w1 + .06); o[..., c] = f
+    d = np.clip(g(mal, 1.2) * 1.4, 0, 1)[..., None]; return a * (1 - d) + o * d, mal, o
 def photo(job):
     """Photo aérienne sans feuillage, ombres, passants ni voitures ; marquages au sol conservés."""
-    import creer_arbres as ca
     arch, nom, M, rue, mn = job; im = Image.open(io.BytesIO(zipfile.ZipFile(arch).read(nom))).convert('RGB'); T = im.size[1]; a = np.asarray(im.reduce(RED)).astype(np.float32); hh, ww = a.shape[:2]
     # rue vue depuis la photo
     inv = np.linalg.inv(M[:2]); jx, jy = np.meshgrid((np.arange(ww) + .5) * RED, T - (np.arange(hh) + .5) * RED); p = (np.stack([jx, jy], -1) - M[2]) @ inv; q = ((p - mn) / .5).astype(int)
     ok = (q[..., 0] >= 0) & (q[..., 1] >= 0) & (q[..., 0] < rue.shape[1]) & (q[..., 1] < rue.shape[0]); R = np.zeros((hh, ww), bool); R[ok] = rue[q[..., 1][ok], q[..., 0][ok]]
-    petit = nd.grey_closing(a.mean(2), size=(7, 7)) - a.mean(2) > 22; petit = nd.binary_dilation(petit, np.ones((3, 3)), 1); o = ca.sans_feuilles(a.astype(np.uint8)).astype(np.float32)
-    def flou(x, w, s): b = nd.gaussian_filter(w.astype(np.float32), s) + 1e-3; return np.stack([nd.gaussian_filter(x[..., k] * w, s) / b for k in range(3)], -1)
-    o = np.where(petit[..., None], flou(o, ~petit, 3), o)
-    l, sat = o.mean(2), o.max(2) - o.min(2); bit = R & (l > 75) & (l < 165) & (sat < 26); med = np.median(o[bit], 0) if bit.sum() > 500 else np.array([118., 116, 114]); w = nd.gaussian_filter(bit.astype(np.float32), 12)[..., None]
-    fond = (flou(o, bit, 12) * w + med * .06) / (w + .06); d = l - fond.mean(2); trait = (l - nd.grey_opening(l, size=(5, 5)) > 24) & (sat < 30) & (d > 26); trait &= nd.uniform_filter((np.abs(d) > 26).astype(np.float32), 13) < .42
-    # On n'efface que les taches de la taille d'un véhicule ; bordures, trottoirs et marquages restent.
-    lab, n = nd.label(nd.binary_opening(R & (np.abs(d) > 16) & ~trait, np.ones((3, 3)))); px2 = (.08 * RED) ** 2; aire = np.bincount(lab.ravel(), minlength=n + 1) * px2; bon = np.zeros(n + 1, bool)
-    for k, b in enumerate(nd.find_objects(lab), 1): bon[k] = .5 < aire[k] < 24 and max(b[0].stop - b[0].start, b[1].stop - b[1].start) * .08 * RED < 9
-    mal = nd.binary_dilation(bon[lab], np.ones((3, 3)), 2); mal = nd.gaussian_filter(nd.binary_dilation(mal, np.ones((3, 3))).astype(np.float32) * R, 1.2)[..., None]; mal = np.where(trait[..., None], mal * .3, mal); o = o * (1 - mal) + fond * mal
+    o = eclaircir(a)[0]
     return nom, cb.jpeg(np.clip(o, 0, 255).astype(np.uint8), 86)
 def cmd_sol(arch, don, dos):
     info, mn, ext, alt, h, vu = donnees(don, dos); H, W = alt.shape; mq = np.asarray(Image.open(dos + '/masque_rues.png')).copy(); r = ext(np.kron(mq[..., 0], np.ones((2, 2), np.uint8)))
@@ -80,4 +84,27 @@ def cmd_sol(arch, don, dos):
         if not (14 < j < I.shape[0] - 15 and 14 < i < I.shape[1] - 15): continue
         d2 = ((xx + i - fx) ** 2 + (yy + j - fy) ** 2) * 4; I[j - 14:j + 15, i - 14:i + 15] += (haut ** 2 / (haut ** 2 + d2)) ** 1.6 * np.clip(1 - np.sqrt(d2) / 27, 0, 1)
     plusbas = nd.minimum_filter(np.where(A > -900, A, 999), 9); A = np.where(A > -900, A, np.where(plusbas < 900, plusbas, 2)); Image.fromarray(np.stack([np.clip(I * 170, 0, 255), np.zeros_like(I), np.clip((A + 20) * 4, 0, 255)], -1).astype(np.uint8)).save(dos + '/lumieres.png', optimize=True)
-if __name__ == '__main__': {'arbres': cmd_arbres, 'sol': cmd_sol}[sys.argv[1]](*sys.argv[2:])
+PLACES = [(-405, -590, -50, -335)]  # Bellecour : photo gardée à 8 cm
+def cmd_places(arch, don, dos):
+    z = zipfile.ZipFile(arch); f = next(n for n in z.namelist() if n.endswith('.gml') and '_TIN_' in n); base = f.rsplit('/', 1)[0] + '/'; s = z.read(f).decode('utf8', 'replace'); uv, G = {}, {}
+    for t in re.findall(r'<app:ParameterizedTexture>.*?</app:ParameterizedTexture>', s, re.S):
+        img = re.search(r'<app:imageURI>([^<]+)', t)[1]
+        for k, v in re.findall(r'ring="#([^"]+)">([^<]+)', t): uv[k] = (img, v)
+    for k, v in re.findall(r'<gml:LinearRing gml:id="([^"]+)">\s*<gml:posList[^>]*>([^<]+)', s):
+        if k in uv: g = G.setdefault(uv[k][0], ([], [])); g[0].append(np.array(v.split()[:9], float).reshape(3, 3)); g[1].append(np.array(uv[k][1].split()[:6], float).reshape(3, 2))
+    lots = []
+    for g, (v, t) in G.items():
+        v = cb.local(np.concatenate(v)); t = np.concatenate(t); T = v.reshape(-1, 3, 3)
+        for x0, y0, x1, y1 in PLACES:
+            k = ((T[:, :, 0].max(1) > x0) & (T[:, :, 0].min(1) < x1) & (T[:, :, 1].max(1) > y0) & (T[:, :, 1].min(1) < y1)).repeat(3)
+            if not k.any(): continue
+            im = Image.open(io.BytesIO(z.read(base + g))).convert('RGB'); S = np.array(im.size); M = np.linalg.lstsq(np.c_[v[:, :2], np.ones(len(v))], t * S, rcond=None)[0]; q = np.array([(x, y, 1) for x in (x0, x1) for y in (y0, y1)]) @ M; q[:, 1] = S[1] - q[:, 1]
+            a, b = np.clip(q.min(0), 0, S).astype(int), np.clip(q.max(0), 0, S).astype(int); a -= a % 3; b -= (b - a) % 3
+            if (b - a).min() < 300: continue
+            h = np.asarray(im.crop((*a, *b))).astype(np.float32); print(g, h.shape); l = h.mean(2)
+            _, m3, bas = eclaircir(np.asarray(im.crop((*a, *b)).reduce(3))); gd = lambda x, mode: np.asarray(Image.fromarray(x).resize((h.shape[1], h.shape[0]), mode)).astype(np.float32); bas = gd(np.clip(bas, 0, 255).astype(np.uint8), Image.BICUBIC)
+            petit = nd.grey_closing(l, size=(17, 17)) - l > 30; mal = (gd((m3 * 255).astype(np.uint8), Image.BILINEAR) > 100) | nd.binary_dilation(petit, np.ones((3, 3)), 2)
+            w = np.clip(nd.gaussian_filter(mal.astype(np.float32), 2.5) * 1.4, 0, 1)[..., None]; gr = np.random.default_rng(1).normal(0, 4.5, h.shape[:2])[..., None]; h = h * (1 - w) + (bas + gr) * w
+            uvp = np.stack([(t[k, 0] * S[0] - a[0]) / (b - a)[0], ((1 - t[k, 1]) * S[1] - a[1]) / (b - a)[1]], 1); l = cb.Lot(); l.ajouter(v[k], np.arange(k.sum()), (0, 0, 1), (1, 1, 1), (0, 0, 1, 1), (8, 0, 0, 0), uvp); lots.append((l, cb.jpeg(np.clip(h, 0, 255).astype(np.uint8), 87)))
+    cb.glb(dos + '/places.glb', lots)
+if __name__ == '__main__': {'places': cmd_places, 'arbres': cmd_arbres, 'sol': cmd_sol}[sys.argv[1]](*sys.argv[2:])

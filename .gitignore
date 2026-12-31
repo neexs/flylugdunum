@@ -8,6 +8,8 @@ lyon-vol/batiments/murs_*.glb
 lyon-vol/batiments/toits.glb
 lyon-vol/batiments/sol.glb
 lyon-vol/batiments/monuments.glb
+lyon-vol/batiments/marquages.glb
+lyon-vol/batiments/places.glb
 # Local
 .claude/
 questions-test.md

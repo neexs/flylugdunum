@@ -1,14 +1,16 @@
-# Lyon en vol libre
+# Fly Lugdunum
 
 Survol de Lyon et Villeurbanne à l'échelle 1:1, à la troisième personne, dans le navigateur.
 
-![La place Bellecour un soir de pluie](captures/bellecour-soir-pluie.jpg)
+![Une rue près de Bellecour un soir de pluie](captures/rue-soir-pluie.jpg)
+
+![La place Bellecour en plein jour](captures/bellecour-jour.jpg)
 
 **État : prototype.** La Presqu'île (Lyon 2e) a été redessinée : immeubles, sol, arbres, voitures et lampadaires. Le reste de la ville affiche le photomaillage de la Métropole.
 
 ## Jouer
 
-**En ligne : <https://neexs.github.io/flylugdunum/>** (ordinateur avec carte graphique dédiée ; compter environ 400 Mo de téléchargement pour une première partie, surtout la ville lointaine)
+**En ligne : <https://neexs.github.io/flylugdunum/>** (ordinateur avec carte graphique dédiée ; compter environ 200 Mo au premier chargement, davantage en explorant la ville)
 
 ### Sur son ordinateur
 
@@ -40,7 +42,7 @@ Sur un autre système : `python lyon-vol/serveur.py`, puis ouvrir <http://localh
 ## Limites connues
 
 - Pas de ray tracing : les reflets ne montrent que ce qui est déjà à l'écran.
-- Le sol des rues reste flou de près.
+- Marquages, bordures et passages piétons sont déduits du tracé des rues : ils ne sont pas exacts partout.
 - Façades, balcons, modèles et couleurs des voitures sont inventés ; les positions viennent des données publiques.
 
 ## Données

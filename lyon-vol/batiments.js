@@ -2,6 +2,7 @@
 // Le photomaillage est découpé à leur emplacement, et reprend la main au loin.
 import { creerArbres } from './arbres.js';
 import { lireModele } from './leger.js';
+import { creerCache } from './allegement.js';
 const C = window.Cesium;
 export const PORTEE = 1100; // mètres, au-delà : photomaillage
 
@@ -197,14 +198,15 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
     const im = await createImageBitmap(await (await fetch('batiments/masque.png')).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
     const cv = new OffscreenCanvas(im.width, im.height), g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
     const pixels = new Uint8Array(g.getImageData(0, 0, im.width, im.height).data.buffer), zone = new C.Cartesian4(i.x0, i.y0, i.l, i.h);
+    etat.couvert = creerCache({ pixels, l: im.width, h: im.height, x0: i.x0, y0: i.y0, pas: i.l / im.width });
     const tex = () => new C.TextureUniform({ typedArray: pixels, width: im.width, height: im.height, repeat: false, minificationFilter: C.TextureMinificationFilter.LINEAR });
-    shaderVille.setUniform('uMasque', tex()); shaderVille.setUniform('uZone', zone); arbres.masque(zone, tex()); await carteLampes(zone);
+    shaderVille.setUniform('uMasque', tex()); shaderVille.setUniform('uZone', zone); arbres.masque(zone, tex); await carteLampes(zone);
   }
   // basePath distinct : CesiumJS s'en sert pour ne pas confondre les modèles dans son cache.
   const charger = async (url) => C.Model.fromGltfAsync({ gltf: await lireModele(url + '.z'), basePath: url, modelMatrix: enu, upAxis: C.Axis.Z, forwardAxis: C.Axis.X, customShader: shader, backFaceCulling: false, enablePick: false, shadows: C.ShadowMode.ENABLED })
     .then((m) => new Promise((ok, ko) => { scene.primitives.add(m); etat.modeles.push(m); m.errorEvent.addEventListener(ko); m.readyEvent.addEventListener(ok); }));
-  Promise.all([arbres.pret, masque(), charger('batiments/murs_1.glb'), charger('batiments/murs_2.glb'), charger('batiments/toits.glb'), charger('batiments/monuments.glb')])
+  const fini = Promise.all([arbres.pret, masque(), charger('batiments/murs_1.glb'), charger('batiments/murs_2.glb'), charger('batiments/toits.glb'), charger('batiments/monuments.glb')])
     .then(() => { etat.pret = true; maj(); })
     .catch((e) => { console.error('Bâtiments indisponibles', e); etat.modeles.forEach((m) => { m.show = false; }); });
-  return { shaders: [shader, ...arbres.shaders], arbres, get pret() { return etat.pret; }, get actif() { return etat.actif; }, set actif(x) { etat.actif = x; maj(); } };
+  return { shaders: [shader, ...arbres.shaders], arbres, fini, get couvert() { return etat.couvert; }, get pret() { return etat.pret; }, get actif() { return etat.actif; }, set actif(x) { etat.actif = x; maj(); } };
 }

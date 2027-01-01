@@ -12,12 +12,21 @@ export const AMBIANCES = [
   },
   {
     nom: 'Lumière dorée', azimut: 282, elevation: 9,
-    horizon: [1.0, 0.74, 0.45], horizonOppose: [0.72, 0.64, 0.68], milieu: [0.66, 0.66, 0.74], zenith: [0.22, 0.34, 0.58],
-    lueur: [1.0, 0.62, 0.28], halo: 1.0, disque: 1,
-    lumiere: [1.58, 1.14, 0.66], ombre: [0.60, 0.60, 0.74], gain: [1.42, 1.12, 0.86], saturation: 1.0, debouche: 0,
+    horizon: [0.93, 0.69, 0.49], horizonOppose: [0.66, 0.58, 0.64], milieu: [0.60, 0.61, 0.71], zenith: [0.20, 0.32, 0.56],
+    lueur: [1.0, 0.56, 0.27], halo: 1.0, disque: 1,
+    lumiere: [1.62, 1.14, 0.64], ombre: [0.40, 0.42, 0.56], gain: [1.34, 1.12, 0.92], saturation: 1.0, debouche: 0,
     nuageClair: [1.0, 0.80, 0.60], nuageSombre: [0.60, 0.52, 0.60], couverture: 0.03, ombreNuages: 0.08,
     voile: 7000, nappe: 0.12, nuit: 0.12, mouille: 0, pluie: 0,
     heros: { soleil: [1.0, 0.56, 0.24], force: 4.2, ambiance: 0.7, exposition: 1.0 },
+  },
+  {
+    nom: 'Heure bleue', azimut: 298, elevation: -4, // soleil couché : plus d'ombre portée, lampes et fenêtres allumées
+    horizon: [0.66, 0.47, 0.42], horizonOppose: [0.30, 0.37, 0.56], milieu: [0.24, 0.35, 0.60], zenith: [0.07, 0.14, 0.36],
+    lueur: [0.9, 0.42, 0.26], halo: 0.35, disque: 0,
+    lumiere: [0.25, 0.32, 0.48], ombre: [0.20, 0.26, 0.42], gain: [1.30, 1.28, 1.30], saturation: 1.0, debouche: 0,
+    nuageClair: [0.48, 0.40, 0.50], nuageSombre: [0.22, 0.26, 0.42], couverture: 0, ombreNuages: 0,
+    voile: 6500, nappe: 0.10, nuit: 0.9, mouille: 0, pluie: 0,
+    heros: { soleil: [0.62, 0.74, 1.0], force: 0.6, ambiance: 0.42, exposition: 0.9 },
   },
   {
     nom: 'Brume matinale', azimut: 95, elevation: 14,

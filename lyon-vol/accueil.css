@@ -1,0 +1,80 @@
+/* Couleurs prises à Lyon : émail des plaques de rue, nuit de décembre, pierre dorée, flamme des lumignons. */
+:root{--email:#17357f;--nuit:#121c36;--ardoise:#2a3654;--pierre:#ecdcc0;--flamme:#ffb545;--texte:#f4f1ea;--titre:"Barlow Condensed","Bahnschrift SemiCondensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--nuit);color:var(--texte);font:500 15px/1.45 Barlow,"Segoe UI",system-ui,sans-serif}
+#ville,#heros{position:absolute;inset:0;width:100%;height:100%}
+#heros{pointer-events:none}
+.cesium-widget-credits{display:none!important}
+.hud{position:absolute;pointer-events:none;text-shadow:0 1px 6px rgba(10,20,35,.75)}
+#lieu{left:28px;top:20px;font:600 27px/1.1 var(--titre)}
+#mesures{left:28px;bottom:26px;display:flex;gap:30px;font-variant-numeric:tabular-nums}
+#mesures b{display:block;font:600 40px/1 var(--titre)}
+#credit{right:16px;bottom:12px;font-size:11.5px;opacity:.8;max-width:62vw;text-align:right}
+#etat{right:20px;top:20px;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+#avis{left:50%;bottom:112px;transform:translateX(-50%);padding:9px 16px;background:rgba(18,28,54,.86);border-radius:4px;text-shadow:none;opacity:0;transition:opacity .25s;max-width:min(560px,86vw);text-align:center}
+#avis.vu{opacity:1}
+#cible{left:0;top:0;text-align:center;white-space:nowrap;text-shadow:none}
+#cible span{display:block;transform:translate(-50%,-100%);padding:4px 10px 5px;background:var(--email);color:#fff;border-radius:3px;box-shadow:inset 0 0 0 1px var(--email),inset 0 0 0 2px rgba(255,255,255,.75);font:600 16px/1.2 var(--titre)}
+#cible i{position:absolute;left:-1px;top:0;width:2px;height:26px;background:#fff}
+#voile{position:absolute;inset:0;background:var(--nuit);opacity:0;pointer-events:none;transition:opacity .35s}
+#voile.ferme{opacity:1}
+body:has(#menu:not(.cache)) :is(#lieu,#mesures,#cible,#avis,#etat){display:none!important}
+
+button{font:inherit;color:inherit;cursor:pointer;background:rgba(236,220,192,.10);border:1px solid rgba(236,220,192,.30);border-radius:4px;padding:8px 13px}
+button:hover{background:rgba(236,220,192,.20)}
+:focus-visible{outline:3px solid var(--flamme);outline-offset:2px}
+.fort{background:var(--flamme);border-color:var(--flamme);color:#20180a;font-weight:600}
+.fort:hover{background:#ffc76f}
+.lien{background:none;border:0;padding:6px 0;text-decoration:underline;text-underline-offset:3px}
+
+.plaque{display:inline-block;margin:0;padding:.16em .5em .22em;background:var(--email);color:#fff;border-radius:5px;box-shadow:inset 0 0 0 4px var(--email),inset 0 0 0 6px #fff,0 2px 10px rgba(0,0,0,.45);font:600 clamp(40px,5.4vw,68px)/1.06 var(--titre)}
+
+#menu{position:absolute;inset:0;overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(236,220,192,.35) transparent;background:linear-gradient(90deg,rgba(18,28,54,.94),rgba(18,28,54,.80) 42%,rgba(18,28,54,0) 72%)}
+#menu.cache{display:none}
+.panneau{width:min(560px,100%);min-height:100%;padding:clamp(16px,3.4vh,48px) clamp(20px,3.4vw,52px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.intro{margin:14px 0 18px;font-size:17px;text-wrap:balance}
+#modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;margin-bottom:18px}
+.mode{display:grid;justify-items:start;text-align:left;padding:12px 16px 13px;background:var(--pierre);border-color:var(--pierre);color:#1c2440}
+.mode:hover{background:#fff1d6}
+.mode svg{width:68px;height:42px;fill:none;stroke:var(--email);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.mode circle{fill:var(--email);stroke:none}
+.mode strong{font:600 31px/1.1 var(--titre);margin-top:6px}
+.mode span{font-size:13.5px;color:#4a5068}
+.mode.actuel{background:var(--flamme);border-color:var(--flamme)}
+h2{margin:0 0 8px;font:600 18px/1.2 var(--titre)}
+.choix{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 15px}
+.choix button{padding:6px 11px;font-size:14px}
+.choix button[aria-pressed=true]{background:var(--texte);border-color:var(--texte);color:#1c2440}
+.adresse{position:relative;width:100%;margin-bottom:18px}
+.adresse label{display:block;margin-bottom:6px;font:600 18px/1.2 var(--titre)}
+.adresse input{width:100%;padding:11px 13px;font:inherit;font-size:16px;color:var(--texte);background:rgba(8,13,28,.55);border:1px solid rgba(236,220,192,.38);border-radius:4px}
+.adresse input::placeholder{color:rgba(244,241,234,.55)}
+.adresse ul{position:absolute;z-index:3;left:0;right:0;margin:3px 0 0;padding:4px;list-style:none;background:#f4f1ea;color:#1c2440;border-radius:4px;box-shadow:0 8px 26px rgba(0,0,0,.45)}
+.adresse li{display:flex;justify-content:space-between;gap:14px;padding:8px 10px;border-radius:3px;cursor:pointer}
+.adresse li span{color:#5a6078;font-size:13.5px}
+.adresse li:is(:hover,[aria-selected=true]){background:#dfe5f4}
+.adresse .note{margin:5px 0 0}
+.adresse .note:empty{display:none}
+.note{font-size:13px;color:rgba(244,241,234,.74)}
+#erreur{color:#ffcdbd;margin:0}
+details{width:100%}
+summary{cursor:pointer;font:600 18px/1.3 var(--titre)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:10px 0 0;font-size:14px}
+dt{font-weight:600;color:var(--pierre)}dd{margin:0}
+
+#aller{position:absolute;left:50%;top:16vh;transform:translateX(-50%);width:min(460px,92vw);padding:20px 22px 14px;background:rgba(18,28,54,.95);border-radius:6px;box-shadow:0 14px 44px rgba(0,0,0,.5)}
+#aller h2{font-size:27px;margin-bottom:12px}
+#aller label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.boutons{display:flex;gap:9px}
+#aller button:disabled{opacity:.45;cursor:default}
+
+#chargement{position:absolute;inset:0;z-index:9;background:var(--nuit);transition:opacity 1s}
+#chargement canvas{position:absolute;inset:0;width:100%;height:100%}
+#chargement.parti{opacity:0;pointer-events:none}
+.centre{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,90vw);padding:30px 30px 24px;text-align:center;background:rgba(18,24,46,.90);border-radius:6px;box-shadow:0 10px 60px rgba(0,0,0,.55)}
+.centre p{margin:18px 0 0;font:600 25px/1.2 var(--titre);font-variant-numeric:tabular-nums}
+.centre .anecdote{margin-top:6px;font:500 15px/1.4 Barlow,"Segoe UI",sans-serif;color:rgba(244,241,234,.82)}
+#passer{margin-top:16px}
+@media(max-width:520px){#modes{grid-template-columns:1fr}#menu{background:rgba(18,28,54,.9)}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}

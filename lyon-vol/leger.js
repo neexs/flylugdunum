@@ -14,11 +14,13 @@ onmessage = async ({ data: { id, url } }) => {
     postMessage({ id, f }, [f.buffer]);
   } catch (e) { postMessage({ id, erreur: String(e) }); }
 };`;
+export const suivi = { demandes: 0, faits: 0 }; // pour l'écran de chargement
 let ouvrier, suivant = 0; const attente = new Map();
 export function lireModele(url) {
   if (!ouvrier) {
     ouvrier = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
-    ouvrier.onmessage = ({ data }) => { const p = attente.get(data.id); attente.delete(data.id); if (data.erreur) p.ko(new Error(data.erreur)); else p.ok(data.f); };
+    ouvrier.onmessage = ({ data }) => { const p = attente.get(data.id); attente.delete(data.id); suivi.faits++; if (data.erreur) p.ko(new Error(data.erreur)); else p.ok(data.f); };
   }
+  suivi.demandes++;
   return new Promise((ok, ko) => { attente.set(++suivant, { ok, ko }); ouvrier.postMessage({ id: suivant, url: new URL(url, location.href).href }); });
 }

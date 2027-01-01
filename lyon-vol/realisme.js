@@ -1,6 +1,8 @@
 // Rendu réaliste : ciel et nuages, brume aérienne, occlusion ambiante, eau, étalonnage.
 // Tout est calculé dans un repère local (est, nord, haut) centré sur Lyon.
 import { creerBatiments, PORTEE } from './batiments.js';
+import { adoucirOmbres } from './ombres.js';
+import { GLSL_LUMIERE, uniformesLumiere } from './lumiere.js';
 const C = window.Cesium;
 const ORIGINE = C.Cartesian3.fromDegrees(4.835, 45.762, 215);
 const ENU = C.Transforms.eastNorthUpToFixedFrame(ORIGINE);
@@ -27,7 +29,9 @@ vec3 ciel(vec3 d) {
   float cote = dot(d.xy, uSol.xy) / max(length(d.xy) * length(uSol.xy), 1e-4) * 0.5 + 0.5;
   vec3 c = mix(mix(uHorOpp, uHor, cote * cote), uMil, smoothstep(0.0, 0.28, h));
   c = mix(c, uZen, smoothstep(0.12, 0.95, h));
-  return c + uLueur * uHalo * (0.16 * pow(m, 6.0) + 0.30 * pow(m, 60.0));
+  c += uLueur * uHalo * (0.16 * pow(m, 6.0) + 0.30 * pow(m, 60.0));
+  float f = max(c.r, max(c.g, c.b)); // éblouissement doux : sans cela le rouge sature seul et l'orange vire au jaune
+  return f > 0.86 ? c * (0.86 + 0.14 * (1.0 - exp((0.86 - f) / 0.14))) / f : c;
 }`;
 
 // Éclairage des rues, lu dans une carte calculée à partir de la position des lampadaires.
@@ -199,7 +203,7 @@ void main() {
   bool vide = texture(depthTexture, uv).r > 0.999;
   vec4 q = czm_inverseProjection * vec4(uv * 2.0 - 1.0, vide ? 0.5 : czm_readDepth(depthTexture, uv), 1.0);
   vec3 pe = q.xyz / q.w, d = normalize(uRot * pe);
-  vec3 c; float loin = 1e6;
+  vec3 c; float loin = 1e6, perce = 1.0;
   if (vide || length(pe) > 60000.0) {
     c = ciel(d);
     if (d.z > 0.015) {
@@ -208,11 +212,12 @@ void main() {
       if (n > 0.01) {
         float ombre = nuage(pn + uSol.xy * 420.0, 3);
         vec3 cn = mix(uNuC, uNuS, clamp(ombre * 0.75 + n * 0.2, 0.0, 1.0));
-        c = mix(c, cn, n * 0.9 * smoothstep(0.015, 0.16, d.z));
+        c = mix(c, cn, n * 0.9 * smoothstep(0.015, 0.16, d.z)); perce = 1.0 - 0.75 * n * smoothstep(0.015, 0.16, d.z);
       }
     }
-    float m = max(dot(d, uSol), 0.0);
-    c += mix(uLueur, vec3(1.0), 0.5) * uDisque * smoothstep(0.99985, 0.99995, m);
+    // Soleil : petit disque au bord fondu dans son éblouissement, voilé par les nuages.
+    float ec = length(d - uSol);
+    c += uDisque * perce * (mix(uLueur, vec3(1.0), 0.6) * smoothstep(0.0095, 0.0055, ec) + mix(uLueur, vec3(1.0), 0.25) * (0.55 * exp(-ec / 0.012) + 0.20 * exp(-ec / 0.05)));
     if (uNappe > 0.001) c = mix(ciel(normalize(vec3(d.xy, 0.03))), c, exp(-uNappe * nappe(uCam.z, uCam.z + d.z * 30000.0, 30000.0)));
   } else {
     float dist = length(pe); loin = dist;
@@ -363,7 +368,8 @@ export function installerRealisme(scene) {
   });
   const chaine = scene.postProcessStages.add(new C.PostProcessStageComposite({ name: 'lyon', stages: [ao, reflet, halo, final], inputPreviousStageTexture: false }));
   carteEau().catch((e) => console.warn("Carte de l'eau indisponible", e));
-  const nouv = creerBatiments(scene, ENU, { commun: COMMUN + LAMPES, shaderVille, uniformes: () => ({
+  adoucirOmbres(); // avant la création des modèles, qui figent leur programme d'ombre
+  const nouv = creerBatiments(scene, ENU, { commun: COMMUN + LAMPES + GLSL_LUMIERE, shaderVille, uniformes: () => ({ ...uniformesLumiere(),
     uRot: { type: C.UniformType.MAT3, value: C.Matrix3.IDENTITY.clone() }, uCam: { type: C.UniformType.VEC3, value: new C.Cartesian3() },
     ...Object.fromEntries(V3.map((n) => [n, { type: C.UniformType.VEC3, value: amb[n].clone() }])), uHalo: { type: C.UniformType.FLOAT, value: 1 },
     uNuit: { type: C.UniformType.FLOAT, value: 0 }, uMouille: { type: C.UniformType.FLOAT, value: 0 }, uZoneL: { type: C.UniformType.VEC4, value: new C.Cartesian4(0, 0, 1, 1) },
@@ -397,7 +403,9 @@ export function installerRealisme(scene) {
       for (const n of V3) { shaderVille.setUniform(n, amb[n]); for (const x of nouv.shaders) x.setUniform(n, amb[n]); }
       for (const x of nouv.shaders) x.setUniform('uHalo', a.halo);
       C.Matrix4.multiplyByPointAsVector(ENU, amb.uSol, scene.light.direction); C.Cartesian3.negate(scene.light.direction, scene.light.direction);
-      scene.shadowMap.darkness = a.disque > 0.5 ? 0.60 : 0.95;
+      // Ce qui reste de lumière à l'ombre suit l'ambiance : ombres légères à midi, profondes au couchant, absentes sans soleil.
+      const clarte = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+      scene.shadowMap.darkness = 0.95 + (Math.min(0.95, 0.90 * clarte(a.ombre) / clarte(a.lumiere)) - 0.95) * Math.min(1, a.disque);
       shaderVille.setUniform('uHalo', nb.uHalo); shaderVille.setUniform('uDisque', nb.uDisque);
     },
     maj(temps) { // après le placement de la caméra

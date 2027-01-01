@@ -6,67 +6,66 @@
 <title>Fly Lugdunum</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Widgets/widgets.css">
-<style>
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#9db4c8;color:#fff;font:500 15px/1.45 "Segoe UI",system-ui,sans-serif}
-#ville,#heros{position:absolute;inset:0;width:100%;height:100%}
-#heros{pointer-events:none}
-.cesium-widget-credits{display:none!important}
-.hud{position:absolute;pointer-events:none;text-shadow:0 1px 6px rgba(10,20,35,.75)}
-#lieu{left:28px;top:22px;font-size:22px;font-weight:600}
-#mesures{left:28px;bottom:26px;display:flex;gap:30px;font-variant-numeric:tabular-nums}
-#mesures b{display:block;font-size:34px;line-height:1.05;font-weight:600}
-#credit{right:16px;bottom:12px;font-size:12px;opacity:.85}
-#etat{right:20px;top:20px;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
-#menu{position:absolute;inset:0;display:flex;align-items:center;background:linear-gradient(90deg,rgba(12,24,38,.88),rgba(12,24,38,.5) 55%,rgba(12,24,38,0));padding:24px clamp(24px,7vw,110px);overflow:auto}
-#menu.cache{display:none}
-body:has(#menu:not(.cache)) :is(#lieu,#mesures){display:none!important}
-#menu>div{max-width:600px;margin:auto 0}
-h1{font-size:clamp(34px,5vw,58px);line-height:1.03;margin:0 0 14px;letter-spacing:-.02em}
-p{margin:0 0 14px}
-button{font:inherit;color:#fff;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.28);border-radius:6px;padding:9px 14px;cursor:pointer}
-button:hover{background:rgba(255,255,255,.25)}
-button:focus-visible{outline:3px solid #ffc53d;outline-offset:2px}
-#jouer{background:#ffc53d;border-color:#ffc53d;color:#16202c;font-weight:700;font-size:18px;padding:12px 28px}
-#jouer:hover{background:#ffd56e}
-.choix{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
-.choix button[aria-pressed=true]{background:#fff;color:#16202c}
-dl{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:5px 16px;margin:20px 0 0;font-size:14px}
-@media(max-width:640px){dl{grid-template-columns:auto 1fr}}
-dt{font-weight:700}dd{margin:0}
-#erreur{color:#ffd0c4;margin:14px 0 0}
-</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed@5/latin-600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/barlow@5/latin-500.css">
+<link rel="stylesheet" href="accueil.css">
 </head>
 <body>
 <div id="ville"></div>
 <canvas id="heros"></canvas>
 <div class="hud" id="lieu"></div>
 <div class="hud" id="etat"></div>
-<div class="hud" id="mesures"><div><b id="vit">0</b>km/h</div><div><b id="alt">0</b>m au-dessus de la ville</div></div>
-<div class="hud" id="credit">Photomaillage 3D 2023 et maquette 3D 2018, Métropole de Lyon, Licence Ouverte 2.0. Eau : IGN BD TOPO. Mobilier : © contributeurs OpenStreetMap. Rendu CesiumJS</div>
-<div id="menu"><div>
-<h1>Fly Lugdunum</h1>
-<p>Survole Lyon à l'échelle 1:1. Choisis d'où tu t'envoles.</p>
+<div class="hud" id="mesures"><div><b id="vit">0</b>km/h</div><div id="hauteur"><b id="alt">0</b>m au-dessus de la ville</div></div>
+<div class="hud" id="credit">Photomaillage 3D 2023 et maquette 3D 2018, Métropole de Lyon, Licence Ouverte 2.0. Eau : IGN BD TOPO. Adresses : Base Adresse Nationale. Mobilier : © contributeurs OpenStreetMap. Rendu CesiumJS</div>
+<div class="hud" id="cible" hidden><span></span><i></i></div>
+<div class="hud" id="avis" role="status"></div>
+<div id="voile"></div>
+
+<form id="aller" hidden>
+<h2>Aller à une adresse</h2>
+<div class="adresse" id="adresse-jeu"></div>
+<div class="boutons"><button type="submit" id="y-voler" class="fort">Voler jusque-là</button><button type="button" id="teleporter">Me téléporter</button></div>
+<button type="button" id="fermer-aller" class="lien">Fermer</button>
+</form>
+
+<div id="menu"><div class="panneau">
+<h1 class="plaque">Fly Lugdunum</h1>
+<p class="intro">Lyon à l'échelle 1:1, depuis le ciel ou depuis le trottoir.</p>
+<div id="modes">
+<button id="jouer" class="mode"><svg viewBox="0 0 64 40" aria-hidden="true"><path d="M4 27 22 22l9-9 5 2-5 9 11 1 18-5"/><circle cx="41" cy="14" r="4.5"/></svg><strong>Voler</strong><span>Librement, au-dessus des toits</span></button>
+<button id="marcher" class="mode"><svg viewBox="0 0 64 40" aria-hidden="true"><circle cx="34" cy="6" r="4.5"/><path d="M33 12 30 24l8 6 2 8M30 24l-5 7-7 5M33 14l-8 5-2 6M33 14l6 6 7 1"/></svg><strong>Marcher</strong><span>Sur les pavés de la Presqu'île</span></button>
+</div>
+<div class="adresse" id="adresse-menu"></div>
+<h2>Ou partir d'un lieu connu</h2>
 <div id="lieux" class="choix" role="group" aria-label="Lieu de départ"></div>
-<p>Et sous quelle lumière.</p>
-<div id="ambiances" class="choix" role="group" aria-label="Ambiance"></div>
-<button id="jouer">S'envoler</button>
+<h2>Lumière</h2>
+<div id="ambiances" class="choix" role="group" aria-label="Lumière"></div>
 <p id="erreur" role="alert"></p>
-<p><small>Prototype pour ordinateur avec carte graphique dédiée. Compter environ 270 Mo au premier chargement, davantage en explorant la ville.</small></p>
+<details><summary>Commandes</summary>
 <dl>
-<dt>Souris</dt><dd>regarder et diriger le vol</dd>
-<dt>Z / S</dt><dd>avancer / reculer</dd>
-<dt>Q / D</dt><dd>se décaler</dd>
-<dt>Espace / C</dt><dd>monter / descendre (jusque dans les rues de la Presqu'île)</dd>
-<dt>Maj</dt><dd>boost</dd>
-<dt>Flèches</dt><dd>diriger sans souris</dd>
-<dt>1 à 6</dt><dd>changer de lieu</dd>
+<dt>V</dt><dd>passer du vol à la marche, et retour</dd>
+<dt>T</dt><dd>aller à une adresse</dd>
+<dt>Souris</dt><dd>regarder et se diriger</dd>
+<dt>Z Q S D</dt><dd>avancer, reculer, aller de côté</dd>
+<dt>Maj</dt><dd>accélérer, ou courir à pied</dd>
+<dt>Espace, C</dt><dd>monter, descendre ; à pied, Espace fait sauter</dd>
+<dt>1 à 7</dt><dd>changer de lieu</dd>
 <dt>L</dt><dd>changer de lumière</dd>
-<dt>B</dt><dd>comparer ancien / nouveau décor (Presqu'île)</dd>
-<dt>R</dt><dd>comparer rendu brut / réaliste</dd>
-<dt>F / Échap</dt><dd>infos de fluidité / pause</dd>
-<dt>Manette</dt><dd>sticks, gâchette droite pour le boost, A et B pour monter et descendre</dd>
+<dt>Flèches</dt><dd>diriger sans souris</dd>
+<dt>Échap</dt><dd>pause</dd>
+<dt>F</dt><dd>infos de fluidité</dd>
+<dt>B, R</dt><dd>comparer l'ancien décor, le rendu brut</dd>
+<dt>Manette</dt><dd>sticks, gâchette droite pour accélérer, A et B pour monter et descendre</dd>
 </dl>
+</details>
+<p class="note">Pour ordinateur avec carte graphique dédiée. Environ 280 Mo au premier chargement, davantage en explorant la ville.</p>
+</div></div>
+
+<div id="chargement"><canvas aria-hidden="true"></canvas><div class="centre">
+<div class="plaque">Fly Lugdunum</div>
+<p role="progressbar" aria-label="Chargement de Lyon" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">Lyon s'allume, <span id="part">0 %</span></p>
+<p class="anecdote">Le 8 décembre, les Lyonnais posent des lumignons à leurs fenêtres.</p>
+<button id="passer" hidden>Entrer sans attendre la fin</button>
 </div></div>
 <script src="https://cdn.jsdelivr.net/npm/cesium@1.148.1/Build/Cesium/Cesium.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"}}</script>

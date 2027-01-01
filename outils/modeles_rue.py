@@ -2,7 +2,7 @@
 Matière : 0 mat à 1 brillant ; au-delà, code lumineux animé par le jeu : 2 rouge, 3 orange, 4 vert (voitures), 5 rouge, 6 vert (piétons) ; +10 pour la phase B du carrefour."""
 import math
 import numpy as np
-import creer_rues as cr
+import creer_rues as cr, vie_de_rue as vr
 FER, GRIS, ACIER, NOIR, BLANC, PIERRE, BOIS = (.025, .035, .032), (.10, .11, .115), (.30, .31, .32), (.012, .012, .013), (.62, .62, .60), (.46, .43, .37), (.16, .085, .040)
 VERRE, VERTV, ROUGE, CREME = (.055, .075, .078), (.018, .050, .038), (.36, .020, .018), (.55, .50, .40)
 def disque(m, c, r, ep, coul, g, k=14): m.tube(c, (c[0] + ep, c[1], c[2]), r, r, coul, g, k, True)
@@ -42,12 +42,13 @@ def morris():
     """Colonne Morris : fût d'affiches, corniche et coupole."""
     m = cr.M(); m.tube((0, 0, 0), (0, 0, .35), .78, .74, VERTV, .3, 24); m.tube((0, 0, .35), (0, 0, 2.95), .66, .66, (.36, .31, .24), .35, 24)
     for i in range(6): a = 2 * math.pi * i / 6; c, s = math.cos(a), math.sin(a); m.tube((.665 * c, .665 * s, .35), (.665 * c, .665 * s, 2.95), .03, .03, VERTV, .3, 6)
+    for i in range(6): vr.image(m, vr.affiche(i % 4), .672, 0, .62, .58, .87, .35, 2 * math.pi * (i + .5) / 6); vr.image(m, vr.affiche((i + 2) % 4), .672, 0, 1.72, .58, .87, .35, 2 * math.pi * (i + .5) / 6)
     m.tube((0, 0, 2.95), (0, 0, 3.12), .74, .92, VERTV, .3, 24); m.tube((0, 0, 3.12), (0, 0, 3.26), .92, .86, VERTV, .3, 24)
     for (r0, z0), (r1, z1) in zip([(.70, 3.26), (.66, 3.46), (.50, 3.68), (.26, 3.84), (.08, 3.92)], [(.66, 3.46), (.50, 3.68), (.26, 3.84), (.08, 3.92), (.02, 4.25)]): m.tube((0, 0, z0), (0, 0, z1), r0, r1, VERTV, .4, 20)
     return m.fini()
 def sucette():
     m = cr.M(); m.boite((-.12, -.12, 0), (.12, .12, .75), GRIS, .3); m.boite((-.11, -.66, .75), (.11, .66, 2.65), GRIS, .3)
-    for s, c in ((1, (.44, .40, .30)), (-1, (.16, .24, .32))): x = sorted((s * .11, s * .118)); m.boite((x[0], -.58, .85), (x[1], .58, 2.55), c, .7); x = sorted((s * .118, s * .121)); m.boite((x[0], -.44, 1.5), (x[1], .44, 2.3), tuple(v * .4 for v in c), .7)
+    for s, k in ((1, 1), (-1, 0)): x = sorted((s * .11, s * .116)); m.boite((x[0], -.60, .83), (x[1], .60, 2.57), (.05, .05, .05), .5); vr.image(m, vr.affiche(k + (2 if s > 0 else 0)), .119, 0, .86, 1.14, 1.68, .7, 0 if s > 0 else math.pi)
     return m.fini()
 def totem(): m = cr.M(); m.boite((-.06, -.38, 0), (.06, .38, 2.3), (.045, .05, .055), .5); m.boite((.06, -.32, .9), (.066, .32, 2.1), BLANC, .4); m.boite((.066, -.27, 1.2), (.069, .27, 1.75), (.24, .33, .20), .4); m.boite((.06, -.38, 2.14), (.068, .38, 2.3), ROUGE, .4); return m.fini()
 def velov():

@@ -11,6 +11,8 @@ Vérifié le 28/12/2026. « LO 2.0 » = Licence Ouverte / Open Licence 2.0 d'Eta
 | [Arbres d'alignement](https://www.data.gouv.fr/datasets/arbres-dalignement-de-la-metropole-de-lyon) | Métropole de Lyon | LO 2.0 | Position, essence, hauteur et diamètre des arbres (`outils/creer_arbres.py`) |
 | BD TOPO, couche `troncon_de_route` | IGN | LO 2.0 | Tracé, largeur, voies et accès des rues : placement des voitures, dessin des chaussées, trottoirs et marquages (`outils/creer_rues.py`, `outils/creer_chaussees.py`) |
 | BD TOPO, couche `surface_hydrographique` ([fiche](https://inspire-geoportal.ec.europa.eu/srv/api/records/IGNF_BD-TOPO)) | IGN | LO 2.0 | Tracé et altitude du Rhône, de la Saône et des plans d'eau (`lyon-vol/eau.json`) |
+| [Base Adresse Nationale](https://adresse.data.gouv.fr/), service de géocodage de la [Géoplateforme](https://geoservices.ign.fr/) | IGN, DINUM | LO 2.0 | Recherche d'adresse dans le jeu, interrogée en ligne |
+| [Barlow et Barlow Condensed](https://fontsource.org/fonts/barlow) | Jeremy Tribby | SIL OFL 1.1 | Textes du jeu, chargés depuis jsDelivr |
 | [CesiumJS 1.148.1](https://www.npmjs.com/package/cesium/v/1.148.1) | Cesium | Apache 2.0 | Affichage de la ville |
 | [Three.js 0.188.0](https://www.npmjs.com/package/three/v/0.188.0) | Auteurs de Three.js | MIT | Affichage du personnage |
 

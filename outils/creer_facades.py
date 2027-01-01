@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 import mapbox_earcut as earcut
 from scipy import ndimage as nd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import convertir_batiments as cb
+import convertir_batiments as cb, nettoyer_facades as nf_
 AT = 4096; PXM = {'mur': 19., 'toit': 13.}
 def lire(job):
     """Redresse chaque pan : une image à plat, du bon côté, à l'échelle PXM."""
@@ -39,7 +39,7 @@ def reparer(a, k):
     Renvoie l'image, la part du bas reconstruite et une note de ressemblance (-1 : façade illisible)."""
     h, w = a.shape[:2]; a, mur = ombres(a, k)
     if h < 8.5 * k or w < 2.6 * k: return a, 0., 0., mur
-    D = 3; petite = lambda im: im[:im.shape[0] // D * D, :w // D * D].astype(np.float32).mean(2).reshape(im.shape[0] // D, D, w // D, D).mean((1, 3)); l = petite(a); c = nd.uniform_filter(a.astype(np.float32), (int(.5 * k), int(.5 * k), 1)); te = c / (c.mean(2, keepdims=True) + 1); tm = mur / mur.mean(); faux = (np.linalg.norm(te - tm, axis=2) > .24) & (c.mean(2) > 58) & (te[..., 0] > tm[0] + .10); vert = (te[..., 1] > tm[1] + .035) & (te[..., 1] > te[..., 0] + .015) & (te[..., 1] > te[..., 2] + .06) & (c.mean(2) > 30); faux |= nd.binary_dilation(nd.uniform_filter(vert.astype(np.float32), int(.7 * k)) > .30, iterations=int(.25 * k));  # feuillage devant le mur
+    D = 3; petite = lambda im: im[:im.shape[0] // D * D, :w // D * D].astype(np.float32).mean(2).reshape(im.shape[0] // D, D, w // D, D).mean((1, 3)); l = petite(a); c = nd.uniform_filter(a.astype(np.float32), (int(.5 * k), int(.5 * k), 1)); te = c / (c.mean(2, keepdims=True) + 1); tm = mur / mur.mean(); faux = (np.linalg.norm(te - tm, axis=2) > .15) & (c.mean(2) > 62) & (te[..., 0] > tm[0] + .065); blanc = c.mean(2) > min(1.30 * mur.mean(), 236); faux |= nd.uniform_filter(blanc.astype(np.float32), (int(.5 * k), int(1.6 * k))) > .60; vert = (te[..., 1] > tm[1] + .035) & (te[..., 1] > te[..., 0] + .015) & (te[..., 1] > te[..., 2] + .06) & (c.mean(2) > 30); faux |= nd.binary_dilation(nd.uniform_filter(vert.astype(np.float32), int(.7 * k)) > .30, iterations=int(.25 * k));  # feuillage devant le mur
      # tuiles : plus orangées que le mur, jamais une vitre sombre
     B = max(1, round(w / (1.5 * k))); X = np.linspace(0, w, B + 1).astype(int)
     def ncc(y0, y1, n):
@@ -52,10 +52,10 @@ def reparer(a, k):
     for y0 in range(int(.4 * k), int(h * .5), int(.4 * k)):
         for e in range(int(2.7 * k), int(4.5 * k), max(1, int(.12 * k))):
             if y0 + 2 * e > h - 2 * k: break
-            r = ncc(y0, y0 + e, e); q = float(np.sort(r)[-max(1, int(np.ceil(B * .6))):].mean()) - .05 * y0 / h - .25 * faux[y0:y0 + e].mean()
+            r = ncc(y0, y0 + e, e); q = float(np.sort(r)[-max(1, int(np.ceil(B * .6))):].mean()) - .05 * y0 / h - 2.2 * faux[y0:y0 + e].mean()
             if q > best[0]: best = (q, y0, e)
     if best[0] < .22: return a, 1., -1., mur
-    _, y0, e = best; o = a.copy(); mal = np.array([faux[y0:y0 + e, u:v].mean() > .34 for u, v in zip(X, X[1:])])
+    _, y0, e = best; o = a.copy(); mal = np.array([faux[y0:y0 + e, u:v].mean() > .13 for u, v in zip(X, X[1:])])
     if mal.mean() > .6: return a, 1., -1., mur
     for b in np.flatnonzero(mal):  # travée de référence elle-même cachée : on prend la bonne la plus proche
         d = min(np.flatnonzero(~mal), key=lambda z: abs(z - b)); n = X[b + 1] - X[b]; m = min(n, X[d + 1] - X[d]); y1 = h
@@ -64,7 +64,7 @@ def reparer(a, k):
     y = y0 + e; ref = y0; perdu = mal.copy(); part = 0.
     while y < h - 2:
         c_ = [(float(np.sort(np.where(perdu, -1, ncc(y - d, y, min(e, h - y))))[-max(1, int(np.ceil((~perdu).sum() * .7))):].mean()), d) for d in range(int(.86 * e), int(1.2 * e), max(1, int(.08 * k))) if y - d >= 0] if h - y > 1.5 * k and (~perdu).any() else []
-        d = max(c_)[1] if c_ and max(c_)[0] > .3 else e; n = min(d, h - y); avant = perdu.copy(); r = ncc(y - d, y, n) if n > .8 * k else np.zeros(B); perdu |= (r < np.where(perdu, .36, .14)) | np.array([faux[y:y + n, u:v].mean() > .30 for u, v in zip(X, X[1:])]) | np.array([(c[y:y + n, u:v].mean(2) < .50 * mur.mean()).mean() > .55 for u, v in zip(X, X[1:])])
+        d = max(c_)[1] if c_ and max(c_)[0] > .3 else e; n = min(d, h - y); avant = perdu.copy(); r = ncc(y - d, y, n) if n > .8 * k else np.zeros(B); perdu |= (r < np.where(perdu, .36, .14)) | np.array([faux[y:y + n, u:v].mean() > .12 for u, v in zip(X, X[1:])]) | np.array([(c[y:y + n, u:v].mean(2) < .50 * mur.mean()).mean() > .55 for u, v in zip(X, X[1:])])
         m = np.zeros((n, w), np.float32)
         for z in np.flatnonzero(perdu): m[:, X[z]:X[z + 1]] = 1
         sol = max(0, h - int(5.1 * k) - y)  # rez-de-chaussée visible : vraies vitrines et enseignes conservées
@@ -191,6 +191,12 @@ def main(arch, don, dos):
         if y + h + 4 > AT: pl.append(np.zeros((AT, AT, 3), np.uint8)); x = y = 2; hl = 0
         pl[-1][y - 2:y + h + 2, x - 2:x + w + 2] = np.pad(a, ((2, 2), (2, 2), (0, 0)), 'edge'); pos[c] = (len(pl) - 1, x, y, w, h, k); x += w + 4; hl = max(hl, h)
     with Pool(5) as pool: FEN = dict(pool.imap_unordered(_fen, ((c, pl[q][y:y + h, x:x + w].copy(), k) for c, (q, x, y, w, h, k) in pos.items() if PH[c][0] == 'mur' and c not in FIXE), 6)); FEN.update(FIXE)
+    if os.environ.get('ESSAI'): pickle.dump((pl, pos, FEN, {c: PH[c][0] for c in pos}), open(cb.dq(don) + '/essai_facades.pickle', 'wb')); return
+    with Pool(4) as pool:  # taches et fenêtres souillées
+        P_, N_ = [], 0
+        for c, o, part, n in pool.imap_unordered(nf_._net, ((c, pl[q][y:y + h, x:x + w].copy(), FEN[c], k) for c, (q, x, y, w, h, k) in pos.items() if PH[c][0] == 'mur'), 6):
+            q, x, y, w, h, k = pos[c]; pl[q][y - 2:y + h + 2, x - 2:x + w + 2] = np.pad(o, ((2, 2), (2, 2), (0, 0)), 'edge'); P_.append(part); N_ += n
+    print(f'murs repeints à {100 * np.mean(P_):.0f} % en moyenne,', N_, 'fenêtres reprises de leur voisine')
     lots = [cb.Lot() for _ in pl]; fers = cb.Lot(); nf = ns = nbf = nv = npo = nst = npi = 0
     for c, (q, x, y, w, h, k) in pos.items():
         genre, i, gr, n, p, _, zb = PH[c]; t, s, mn = G[c]; L_ = lots[q]

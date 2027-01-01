@@ -61,6 +61,19 @@ Bellecour est le banc d'essai de Fly Lugdunum. Ce document rassemble les consign
 - **Les arbres légers.** Brindilles supprimées (cachées par les feuilles), rameaux vus par la tranche effacés, version lointaine découpée par carrés de 390 m pour ne dessiner que ce qui est visible.
 - **Les vitrines avec intérieur.** Une pièce fictive derrière la vitre donne de la profondeur, surtout le soir.
 
+- **L'ombre à pénombre variable** (`lyon-vol/ombres.js`). Nette au pied d'un objet, plus douce en s'éloignant. Elle remplace une fonction interne de CesiumJS : à revérifier si la version change. `?ombres=simples` dans l'adresse redonne l'ancienne.
+- **L'ombre qui suit l'ambiance.** Sa profondeur est calculée depuis `ombre` et `lumiere` dans `ambiances.js`. Légère à midi, marquée au couchant, absente sans soleil.
+
+- **La lumière précalculée par Cycles** (`outils/creer_lumiere.py`, lue par `lyon-vol/lumiere.js`). Blender mesure en moins d'une minute la lumière reçue par 120 000 points de la rue : ciel visible et soleil renvoyé par les murs. Pieds d'immeubles et rues étroites s'assombrissent, le bas des façades prend la teinte du sol. Coût nul en jeu, 1,1 Mo à télécharger. `?indirect=non` pour comparer. Bellecour seulement.
+- **Le relief des sols.** Granulats du bitume, dalles légèrement de travers à arêtes chanfreinées, pavés bombés dont les joints se décalent selon le regard, sol luisant au soleil bas. Calculé dans `arbres.js`, sans texture de plus.
+- **La vie de rue** (`outils/vie_de_rue.py`). Terrasses posées seulement devant les cafés que la carte signale avec des tables dehors, ardoises, bacs, tampons, grilles, plaques de rue bleues, affiches inventées sans marque réelle. Les textes sont des rectangles colorés, pas des images.
+- **Voler à 2 m du sol** dans les rues refaites (`plancherDecor`) : sans cela, les détails ne se voient pas.
+
+- **Les façades nettoyées** (`outils/nettoyer_facades.py`). Le mur taché est repeint d'après le reste de la même façade, une fenêtre souillée est reprise de sa voisine d'étage la plus propre. Contrôler avec des planches avant / après : `ESSAI=1` arrête `creer_facades.py` avant la 3D.
+- **L'écran de chargement** (`lyon-vol/accueil.js`) : une façade du 8 décembre dont les lumignons s'allument avec le chargement.
+- **La marche** (`marche.js`, touche V) : sol et murs lus dans `marche*.png`, caméra qui ne traverse pas les murs. Limitée au Lyon 2e, seul secteur où le sol est refait.
+- **Les adresses** (`adresse.js`, touche T) : Base Adresse Nationale ; vol automatique jusqu'à l'adresse, ou téléportation.
+
 ## 5. Ce qui a échoué
 
 | Essai | Problème | À faire à la place |
@@ -77,6 +90,10 @@ Bellecour est le banc d'essai de Fly Lugdunum. Ce document rassemble les consign
 | Relevé 3D gardé là où une terrasse le cachait | Masses sombres au milieu de la rue | `effacer_releve()` dans `creer_chaussees.py` |
 | Caténaires avec ombre portée | Pointillés sur la chaussée | Fils dans un modèle à part, sans ombre |
 | Marquages posés trop bas | Bandes coupées par le sol | 5 cm au-dessus, découpés tous les 1,10 m |
+| Ombre portée sur une face déjà à contre-jour | Assombrie deux fois, toits noirs | `lyon_visibilite()` tient compte de l'orientation |
+| Sondes de lumière tombées dans les immeubles | Taches sombres sur les murs | Écartées si elles ne voient presque pas le ciel, remplacées par la plus proche |
+| Étage de référence choisi sans écarter les toits d'en face | Bandes orange ou blanches recopiées sur tous les étages | Forte pénalité dans `reparer()` pour un étage caché |
+| Couleurs de ciel au-delà de 1 | Le rouge sature seul, l'orange vire au jaune | Éblouissement adouci dans `ciel()` |
 
 ## 6. Faits vérifiés sur Bellecour
 
@@ -90,6 +107,7 @@ Bellecour est le banc d'essai de Fly Lugdunum. Ce document rassemble les consign
 - [ ] Vue du dessus : tracés rouges superposés à la photo
 - [ ] Vue à 5 m, à 20 m et de haut, en plein jour
 - [ ] Soir de pluie : reflets, vitrines, lampadaires, feux
+- [ ] Lumière dorée et heure bleue : contre-jour lisible, ni noir ni délavé
 - [ ] Rien sur la chaussée ni devant un passage piéton
 - [ ] Aucun véhicule
 - [ ] Aucune erreur dans la console
@@ -98,7 +116,7 @@ Bellecour est le banc d'essai de Fly Lugdunum. Ce document rassemble les consign
 
 ## 8. Reste à améliorer
 
-- Façades : murs tachés, enseignes floues, immeubles sans photo.
+- Façades : quelques balcons et parasols d'en face encore collés, enseignes floues, immeubles sans photo.
 - Toits : ombres de la photo encore peintes.
 - Rues hors de Bellecour : bords encore ondulés, à retracer comme ici.
 - Mode léger pour les PC modestes.

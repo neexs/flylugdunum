@@ -2,6 +2,7 @@
 // Le photomaillage est découpé à leur emplacement, et reprend la main au loin.
 import { creerArbres, QUARTIERS } from './arbres.js';
 import { lireModele } from './leger.js';
+import { chargerLumiere } from './lumiere.js';
 import { creerCache } from './allegement.js';
 import { uniformesMatieres, GLSL_MATIERES } from './matieres.js';
 const C = window.Cesium;
@@ -255,7 +256,8 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
     c *= mix(vec3(1.0), dm * (0.80 + 0.36 * nm.z), atm * libre); n = normalize(n + (tt * nm.x + bb * nm.y) * forceN * atm * libre);
   }
   float dn = dot(n, uSol);
-  vec3 lum = genre == 2 || genre == 6 || genre == 11 ? mix(uOmb, uLum, smoothstep(-0.25, 0.75, dn)) : genre == 3 || genre == 10 || genre >= 12 ? mix(mix(uOmb, vec3(dot(uOmb, vec3(0.333))), 0.7) * 1.18, uLum * 1.06, smoothstep(-0.05, 0.62, dn)) : genre == 2 ? mix(uOmb, uLum, smoothstep(-0.25, 0.75, dn)) : mix(uOmb * 0.74, uLum * 1.04, smoothstep(-0.05, 0.62, dn));
+  vec3 O = ambiant(p, n), J = mix(uOmb, O, 0.45) + uLum - uOmb; // à l'ombre, au soleil
+  vec3 lum = genre == 2 || genre == 6 || genre == 11 ? mix(O, J, smoothstep(-0.25, 0.75, dn)) : genre == 3 || genre == 10 || genre >= 12 ? mix(mix(O, vec3(dot(O, vec3(0.333))), 0.5) * 1.18, J * 1.06, smoothstep(-0.05, 0.62, dn)) : mix(O * 0.90, J * 1.04, smoothstep(-0.05, 0.62, dn));
   c *= mix(1.0, genre == 2 || genre == 11 ? 0.60 : 0.80, uMouille);
   vec3 total = c * lum * ombre + c * lampes(p, n);
   if (uMouille > 0.01 && (genre == 2 || genre == 11)) { vec3 r = reflect(v, n); total += uMouille * lin(ciel(r)) * (0.03 + 0.5 * pow(1.0 - max(dot(-v, n), 0.0), 4.0)); }
@@ -279,6 +281,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
     etat.couvert = creerCache({ pixels, l: im.width, h: im.height, x0: i.x0, y0: i.y0, pas: i.l / im.width });
     const tex = () => new C.TextureUniform({ typedArray: pixels, width: im.width, height: im.height, repeat: false, minificationFilter: C.TextureMinificationFilter.LINEAR });
     shaderVille.setUniform('uMasque', tex()); shaderVille.setUniform('uZone', zone); arbres.masque(zone, tex); await carteLampes(zone);
+    chargerLumiere([shader, ...arbres.shaders]).catch((e) => console.warn('Lumière précalculée indisponible', e));
   }
   // basePath distinct : CesiumJS s'en sert pour ne pas confondre les modèles dans son cache.
   const charger = async (url, brut = false) => C.Model.fromGltfAsync({ ...(brut ? { url } : { gltf: await lireModele(url + '.z'), basePath: url }), modelMatrix: enu, upAxis: C.Axis.Z, forwardAxis: C.Axis.X, customShader: shader, backFaceCulling: false, enablePick: false, shadows: url.includes('facades') ? C.ShadowMode.RECEIVE_ONLY : C.ShadowMode.ENABLED }) // les murs portent déjà l'ombre des façades

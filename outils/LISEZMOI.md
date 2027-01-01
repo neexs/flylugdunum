@@ -39,6 +39,14 @@ Plan, carte et mobilier (décembre 2026) :
 - Chaîne complète après un changement de tracé : `creer_relief_sol.py`, `references_rue.py`, `creer_relief_sol.py`, `creer_arbres.py`, `creer_rues.py`, `creer_sol.py sol`, `creer_chaussees.py`, `creer_mobilier.py`, `compresser.py`.
 - `rues_voisines()` lit `donnees/sd_ancien.npy`, copie du premier relevé automatique des rues.
 
+Lumière et vie de rue (janvier 2027) :
+
+- `creer_mobilier.py` appelle `vie_de_rue.py` (terrasses de la carte, plaques de rue, affiches, fonte).
+- `creer_lumiere.py` a besoin de Blender 4.3 et se lance en trois temps, écrits en tête du fichier. À refaire après tout changement d'immeubles, de sol ou d'arbres ; `ranger` suffit si seul le rangement change. Les deux soleils doivent rester ceux de `ambiances.js`.
+
+- `creer_marche.py donnees lyon-vol/batiments` : carte du sol et des murs pour la marche (`marche*.png`). À refaire après tout changement de sol ou d'immeubles.
+- `nettoyer_facades.py`, appelé par `creer_facades.py` : repeint les taches des murs et remplace les fenêtres souillées.
+
 La démarche complète est dans [METHODE.md](../METHODE.md).
 
 ## Autre quartier (exemple : rue de la République)

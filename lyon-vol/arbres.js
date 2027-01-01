@@ -76,16 +76,23 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
     ${place ? 'vec3 bit = reel, tro = mix(reel, vec3(dot(reel, vec3(0.333))) * vec3(1.05, 1.0, 0.93), 0.55), dal = tro;' : 'vec3 bit = vec3(0.110, 0.105, 0.100) * (d > -0.3 ? matD(u_route_d, p.xy, 102.4) : vec3(1.0)), tro = vec3(0.205, 0.188, 0.174) * (d < 0.3 ? matD(u_pave_d, p.xy, 102.4) : vec3(1.0)), dal = tro * 1.12;'}
     float f1 = clamp(1.3 - px * 5.0, 0.0, 1.0), f2 = clamp(1.3 - px * 12.0, 0.0, 1.0), f3 = clamp(1.3 - px * 28.0, 0.0, 1.0);
     float gr1 = bruit(p.xy * 5.3) - 0.5, gr2 = bruit(p.xy * 14.0 + 7.0) - 0.5, gr3 = bruit(p.xy * 37.0) - 0.5, gr4 = hach(floor(p.xy * 70.0)) - 0.5, grs = 0.16 * f1 * gr1 + 0.26 * f1 * gr2 + 0.42 * f2 * gr3 + 0.34 * f3 * gr4;
-    bit *= 1.0 + grs; tro *= 1.0 + 0.62 * grs; dal *= 1.0 + 0.5 * grs;
+    vec2 penteDalle = vec2(0.0); bit *= 1.0 + grs; tro *= 1.0 + 0.62 * grs; dal *= 1.0 + 0.5 * grs;
     ${place?.axe[1] ? `{ // Dalles de granit à joints décalés, posées dans le sens de la rue : trop fines pour la photo
       vec2 ax = vec2(${place.axe[0].toFixed(4)}, ${place.axe[1].toFixed(4)}), q = vec2(dot(p.xy, vec2(ax.y, -ax.x)), dot(p.xy, ax)) / vec2(0.40, 0.80); q.y += 0.5 * mod(floor(q.x), 2.0); vec2 id = floor(q), jd = (0.5 - abs(fract(q) - 0.5)) * vec2(0.40, 0.80);
-      float jt = clamp((0.006 - min(jd.x, jd.y)) / max(px, 0.003) + 0.5, 0.0, 1.0) * clamp(1.25 - px * 14.0, 0.0, 1.0), loinD = clamp(1.2 - px * 4.0, 0.0, 1.0); dal *= (1.0 + (0.20 * hach(id) - 0.10) * loinD) * mix(vec3(1.0), vec3(1.03, 1.0, 0.95), hach(id + 7.0) * loinD) * (1.0 - 0.45 * jt); }` : ''}
+      float jt = clamp((0.006 - min(jd.x, jd.y)) / max(px, 0.003) + 0.5, 0.0, 1.0) * clamp(1.25 - px * 14.0, 0.0, 1.0), loinD = clamp(1.2 - px * 4.0, 0.0, 1.0); dal *= (1.0 + (0.20 * hach(id) - 0.10) * loinD) * mix(vec3(1.0), vec3(1.03, 1.0, 0.95), hach(id + 7.0) * loinD) * (1.0 - 0.45 * jt);
+      // Chaque dalle est posée un peu de travers, ses arêtes sont chanfreinées
+      vec2 cot = step(0.5, fract(q)) * 2.0 - 1.0, bis = cot * smoothstep(0.020, 0.004, jd) * 0.55 + (vec2(hach(id + 13.0), hach(id + 29.0)) - 0.5) * 0.10; penteDalle = (vec2(ax.y, -ax.x) * bis.x + ax * bis.y) * clamp(1.25 - px * 14.0, 0.0, 1.0) * (1.0 - smoothstep(25.0, 60.0, dist)); }` : ''}
     // Poussière claire au caniveau, comme sur la photo
     bit = mix(bit, vec3(0.150, 0.138, 0.120), 0.30 * exp(-max(d, 0.0) * 2.4) * (0.4 + bruit(p.xy * 1.4)));
     vec3 s = ${place ? 'mix(dal, tro, smoothstep(0.12, 0.32, classe))' : 'mix(tro, dal, smoothstep(40.0, 26.0, bord))'};
     // Bordure de granit de 20 cm, son arête éclairée, son ombre et le caniveau.
     vec3 gra = vec3(0.34, 0.335, 0.325) * (0.72 + 0.35 * bruit(p.xy * 9.0)) ;
     relief = vec3(0.0, 0.0, 0.56);
+    if (dist < 75.0) { // relief réel : granulats du bitume sur la chaussée, plus fin sur les trottoirs, et légères déformations
+      float pr = 1.0 - smoothstep(30.0, 75.0, dist), ch = step(0.0, d); vec3 gn = matN(u_gravier_n, p.xy * mix(1.9, 2.6, 1.0 - ch), 1.0); float e = 0.12, b0 = bruit(p.xy * 1.1 + 4.0);
+      relief.xy = pr * (gn.xy * mix(0.34, 0.62, ch) - vec2(bruit((p.xy + vec2(e, 0.0)) * 1.1 + 4.0) - b0, bruit((p.xy + vec2(0.0, e)) * 1.1 + 4.0) - b0) / e * 0.045); relief.z = mix(0.56, 0.18 + 0.68 * gn.z, pr * mix(0.35, 0.7, ch));
+    }
+    if (d < 0.0) relief.xy += penteDalle;
     ${place ? '' : 's = mix(s, gra, trait(d + 0.11, 0.11, px));'} s = mix(s, bit, clamp(d / px + 0.5, 0.0, 1.0));
     ${place ? '' : 's *= 1.0 - 0.55 * trait(d - 0.045, 0.045, px); s = mix(s, s * 1.35 + 0.012, trait(d - 0.24, 0.13, px) * 0.6);'}
     ${place ? `// Peinture usée relevée sur la photo, puis liseré de pierre entre trottoir et sable
@@ -98,11 +105,14 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
       float ang = atan(of.y, of.x), rf = 0.055 * (0.62 + 0.38 * abs(cos(ang * 2.5))) * (0.7 + 0.6 * hach(cf + 33.0)), da = clamp((rf - length(of)) / 0.012 + 0.5, 0.0, 1.0) * step(hach(cf + 51.0), dens) * fp; c = mix(c, mix(vec3(0.20, 0.115, 0.045), vec3(0.33, 0.24, 0.085), hach(cf + 61.0)) * (0.75 + 0.5 * hach(floor(of * 160.0))), da * 0.92); }
     vec2 cg = floor(p.xy / 0.11), og = p.xy / 0.11 - cg - 0.5 - 0.6 * (vec2(hach(cg + 2.0), hach(cg + 6.0)) - 0.5); float gv = step(hach(cg + 40.0), 0.035 + 0.16 * exp(-abs(classe - 0.70) * 9.0)) * clamp((0.16 - length(og)) * 9.0, 0.0, 1.0) * (1.0 - smoothstep(8.0, 22.0, dist)); c = mix(c, vec3(0.34, 0.29, 0.23) * (0.6 + 0.7 * hach(cg + 80.0)), gv * 0.8); }` : ''}
   // Le relief de la matière accroche le soleil ; ses creux restent sombres
-  { float at = 1.0 - smoothstep(45.0, 220.0, dist); vec3 nr = normalize(vec3(relief.xy * 0.9, 1.0)); c *= mix(1.0, clamp(dot(nr, uSol) / max(uSol.z, 0.22), 0.35, 1.75), contraste() * at) * mix(1.0, 0.72 + 0.50 * relief.z, at); }
+  vec3 lustre = vec3(0.0);
+  { float at = 1.0 - smoothstep(45.0, 220.0, dist); vec3 nr = normalize(vec3(relief.xy * 0.9, 1.0));
+    // Soleil bas : le sol minéral luit dans sa direction, grain par grain
+    vec3 vr = normalize(uRot * pe), no = normalize(vec3(relief.xy * 0.35 * at, 1.0)); lustre = uLum * uHalo * (1.0 - uMouille) * 0.11 * pow(max(dot(reflect(vr, no), uSol), 0.0), 14.0) * (1.0 - 0.8 * max(dot(-vr, no), 0.0)); c *= mix(1.0, clamp(dot(nr, uSol) / max(uSol.z, 0.22), 0.35, 1.75), contraste() * at) * mix(1.0, 0.72 + 0.50 * relief.z, at); }
   // Même lumière que le reste du sol, assombrie sous le feuillage.
   vec2 kn = (floor(k * vec2(textureSize(uMasque, 0))) + 0.5) / vec2(textureSize(uMasque, 0)); float mq = ${!!place} || bord > 9.0 ? 0.0 : texture(uMasque, kn).r, sous = smoothstep(0.42, 0.54, mq) * (1.0 - smoothstep(0.6, 0.8, mq)), objet = smoothstep(0.24, 0.34, mq) * (1.0 - smoothstep(0.40, 0.46, mq));
   c = mix(c, vec3(0.115, 0.113, 0.112) * (0.9 + 0.2 * bruit(p.xy * 1.3)), objet * 0.85); // bitume sous les véhicules
-  material.diffuse = c * mix(uOmb, uLum, smoothstep(-0.25, 0.75, uSol.z)) * mix(1.0, 0.92, sous) + c * lampes(p, vec3(0.0, 0.0, 1.0));
+  vec3 O = ambiant(p, vec3(0.0, 0.0, 1.0)); material.diffuse = c * mix(O, O + uLum - uOmb, smoothstep(-0.25, 0.75, uSol.z)) * mix(1.0, 0.92, sous) + lustre + c * lampes(p, vec3(0.0, 0.0, 1.0));
   material.diffuse *= mix(1.0, 0.52, uMouille);
 }`,
   }); }
@@ -122,7 +132,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   float reste = smoothstep(r.x * 0.62 - 0.10, r.x * 0.62 + 0.10, u) * mix(0.92, 0.62, r.x); if (reste < 0.10) discard;
   vec3 pein = g > 4.5 ? vec3(0.42, 0.33, 0.11) : vec3(0.44, 0.425, 0.395); pein *= 0.86 + 0.24 * bruit(p.xy * 0.9) + 0.10 * (bruit(p.xy * 31.0) - 0.5);
   vec3 c = mix(vec3(0.110, 0.105, 0.100) * (0.85 + 0.3 * bruit(p.xy * 29.0)), pein, reste);
-  material.diffuse = (c * mix(uOmb, uLum, smoothstep(-0.25, 0.75, uSol.z)) + c * lampes(p, vec3(0.0, 0.0, 1.0))) * mix(1.0, 0.62, uMouille);
+  vec3 O = ambiant(p, vec3(0.0, 0.0, 1.0)); material.diffuse = (c * mix(O, O + uLum - uOmb, smoothstep(-0.25, 0.75, uSol.z)) + c * lampes(p, vec3(0.0, 0.0, 1.0))) * mix(1.0, 0.62, uMouille);
 }`,
   });
   const shaderMarquage = creerMarquage(false), shaderPochoir = creerMarquage(true);
@@ -136,17 +146,20 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
   vec3 pe = fsInput.attributes.positionEC, p = uCam + uRot * pe; float dist = length(pe); if (dist > 700.0) discard;
   vec3 n = normalize(uRot * fsInput.attributes.normalEC); vec4 f = fsInput.attributes.facade; vec2 px = max(fwidth(f.xy), vec2(0.002)); pente(p.xy);
   vec3 c; float g = f.z, at = clamp(1.2 - px.x * 9.0, 0.0, 1.0);
+  // Directions du pavage dans la rue, pour donner du volume aux pavés et décaler leurs joints selon le regard
+  vec3 dx = dFdx(p), dy = dFdy(p), r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1); det = abs(det) < 1e-9 ? 1e-9 : det;
+  vec3 gx = (r1 * dFdx(f.x) + r2 * dFdy(f.x)) / det, gy = (r1 * dFdx(f.y) + r2 * dFdy(f.y)) / det, v = normalize(uRot * pe); vec2 vt = clamp(vec2(dot(v, gx), dot(v, gy)) / max(-dot(v, n), 0.22), -4.0, 4.0);
   if (g < 1.5) { // granit : pierres d'un mètre, chacune à sa teinte, mouchetées, joints creux
     float s = f.x, k = floor(s), j = fract(s) - 0.5; c = vec3(0.305, 0.298, 0.288) * (0.86 + 0.28 * hach(vec2(k, 3.0))) * mix(vec3(1.0), vec3(1.05, 0.99, 0.94), hach(vec2(k, 9.0)));
     c *= (0.90 + 0.22 * bruit(vec2(s * 60.0, (f.y + p.z) * 60.0)) * at); c *= 1.0 - 0.62 * ligne(abs(j) - 0.5, 0.005, px.x); c *= 0.86 + 0.18 * bruit(vec2(s * 1.7, 4.0));
     if (g < 0.5) c *= mix(0.42, 0.92, smoothstep(0.1, 0.9, f.y)); else c *= mix(1.0, 0.78, ligne(f.y - 0.30, 0.012, px.y));
   } else if (g < 2.5) { // caniveau : deux rangs de pavés
-    float r = floor(f.y / 0.15), s = f.x / 0.21 + 0.5 * mod(r, 2.0) + 0.3 * hach(vec2(r, 2.0)); vec2 q = vec2(fract(s) - 0.5, fract(f.y / 0.15) - 0.5); c = vec3(0.190, 0.186, 0.180) * (0.70 + 0.55 * hach(vec2(floor(s), r + 5.0)) * at + 0.27 * (1.0 - at));
+    float r = floor(f.y / 0.15), s = f.x / 0.21 + 0.5 * mod(r, 2.0) + 0.3 * hach(vec2(r, 2.0)); vec2 q = vec2(fract(s) - 0.5, fract(f.y / 0.15) - 0.5); { vec2 creux = smoothstep(0.30, 0.50, abs(q)); q = clamp(q + vt * 0.016 * max(creux.x, creux.y) / vec2(0.21, 0.15) * at, -0.5, 0.5); vec2 pt = q * abs(q) * 4.0 * 0.55 + (vec2(hach(vec2(floor(s), r + 2.0)), hach(vec2(floor(s), r + 8.0))) - 0.5) * 0.22; n = normalize(n + (gx * pt.x + gy * pt.y) * at); } c = vec3(0.190, 0.186, 0.180) * (0.70 + 0.55 * hach(vec2(floor(s), r + 5.0)) * at + 0.27 * (1.0 - at));
     float jo = max(ligne(abs(q.x) - 0.5, 0.045, px.x / 0.21), ligne(abs(q.y) - 0.5, 0.06, px.y / 0.15)); c = mix(c, vec3(0.055, 0.052, 0.047), jo * at); c *= 0.88 + 0.24 * bruit(p.xy * 34.0);
   } else { // bande podotactile : dalles claires à plots
     vec2 q = fract(f.xy / 0.075) - 0.5, d6 = fract(f.xy / 0.6) - 0.5; float pl = smoothstep(0.30, 0.22, length(q)) * at; c = material.diffuse * (0.80 + 0.24 * pl) * (1.0 + 0.35 * at * smoothstep(0.34, 0.24, length(q)) * dot(q, uSol.xy) * 2.0) * (0.88 + 0.16 * bruit(p.xy * 2.0)); c *= 1.0 - 0.35 * max(ligne(abs(d6.x) - 0.5, 0.006, px.x), ligne(abs(d6.y) - 0.5, 0.006, px.y));
   }
-  material.diffuse = (c * mix(uOmb * 0.92, uLum, smoothstep(-0.1, 0.7, dot(n, uSol))) + c * lampes(p, n)) * mix(1.0, 0.6, uMouille);
+  vec3 O = ambiant(p, n); material.diffuse = (c * mix(O * 0.92, O + uLum - uOmb, smoothstep(-0.1, 0.7, dot(n, uSol))) + c * lampes(p, n)) * mix(1.0, 0.6, uMouille);
 }`,
   });
   async function carteFine(q, i) {
@@ -170,7 +183,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
     bool on = code < 2.5 ? t > 20.0 : code < 3.5 ? t > 17.0 && t < 20.0 : code < 4.5 ? t < 17.0 : code < 5.5 ? t < 23.0 || t > 36.0 : t >= 23.0 && t <= 36.0;
     vec3 teinte = code < 2.5 || (code > 4.5 && code < 5.5) ? vec3(1.0, 0.02, 0.01) : code < 3.5 ? vec3(1.0, 0.36, 0.0) : vec3(0.0, 0.85, 0.32); if (on) { feu = teinte * 0.80; c = vec3(0.0); }
   }
-  vec3 lum = mix(uOmb * 0.72, uLum * 1.12, smoothstep(-0.05, 0.75, dn)) * mix(0.62, 1.0, smoothstep(-0.8, 0.3, n.z));
+  vec3 O = ambiant(p, n), lum = mix(O * 0.72, (O + uLum - uOmb) * 1.12, smoothstep(-0.05, 0.75, dn)) * mix(0.62, 1.0, smoothstep(-0.8, 0.3, n.z));
   vec3 r = reflect(v, n), cr = r.z > 0.0 ? pow(ciel(r), vec3(2.2)) : vec3(0.10, 0.095, 0.09);
   cr = mix(vec3(0.13, 0.12, 0.11) * uLum, cr, smoothstep(0.0, 0.30, r.z)); // au ras de l'horizon : les façades
   float fr = b * (0.05 + 0.95 * pow(1.0 - max(dot(-v, n), 0.0), 5.0)) + 0.05 * b;

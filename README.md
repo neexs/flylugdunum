@@ -1,6 +1,6 @@
 # Fly Lugdunum
 
-Survol de Lyon et Villeurbanne à l'échelle 1:1, à la troisième personne, dans le navigateur.
+Voler au-dessus de Lyon et Villeurbanne, ou marcher dans les rues de la Presqu'île, à l'échelle 1:1, à la troisième personne, dans le navigateur.
 
 ![Une rue près de Bellecour un soir de pluie](captures/rue-soir-pluie.jpg)
 
@@ -16,7 +16,7 @@ Survol de Lyon et Villeurbanne à l'échelle 1:1, à la troisième personne, dan
 
 ## Jouer
 
-**En ligne : <https://neexs.github.io/flylugdunum/>** (ordinateur avec carte graphique dédiée ; compter environ 270 Mo au premier chargement, davantage en explorant la ville)
+**En ligne : <https://neexs.github.io/flylugdunum/>** (ordinateur avec carte graphique dédiée ; compter environ 280 Mo au premier chargement, davantage en explorant la ville)
 
 ### Sur son ordinateur
 
@@ -29,12 +29,14 @@ Sur un autre système : `python lyon-vol/serveur.py`, puis ouvrir <http://localh
 
 | Commande | Action |
 |---|---|
+| V | Passer du vol à la marche, et retour |
+| T | Aller à une adresse : en volant jusque-là ou par téléportation |
 | Souris | Diriger |
 | ZQSD | Avancer, reculer, se décaler |
-| Espace / C | Monter / descendre |
-| Maj | Accélérer |
-| 1 à 6 | Changer de lieu |
-| L | Changer d'ambiance (jour, soir, brume, bruine…) |
+| Espace / C | Monter / descendre ; à pied, Espace fait sauter |
+| Maj | Accélérer, ou courir |
+| 1 à 7 | Changer de lieu |
+| L | Changer d'ambiance (jour, lumière dorée, heure bleue, brume, bruine, soir…) |
 | B | Comparer avec l'ancien décor |
 | F | Images par seconde |
 
@@ -47,6 +49,8 @@ Sur un autre système : `python lyon-vol/serveur.py`, puis ouvrir <http://localh
 
 ## Limites connues
 
+- La marche n'est possible que sur la Presqu'île (Lyon 2e). Les murs arrêtent le marcheur, pas encore les arbres ni le mobilier.
+- La recherche d'adresse envoie le texte tapé à la Base Adresse Nationale (data.geopf.fr).
 - Pas de ray tracing : les reflets ne montrent que ce qui est déjà à l'écran.
 - Marquages, bordures et passages piétons sont déduits du tracé des rues : ils ne sont pas exacts partout.
 - Bellecour est représentée telle qu'en 2018. Le pavillon de l'office du tourisme, détruit par un incendie le 17 octobre 2026, y est donc intact.

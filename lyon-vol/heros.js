@@ -3,54 +3,42 @@
 // Le corps est une seule surface lisse, sculptée par fusion de volumes puis articulée.
 import * as THREE from 'three';
 
-const { lerp: mix, clamp, smoothstep } = THREE.MathUtils;
+const { lerp: mix, clamp } = THREE.MathUtils;
+export const PIEDS = 1.085; // du centre du corps à la semelle
 const BIND = 1.15; // bras écartés pendant la sculpture, en radians
 const EP = [0.205, 0.45], L_BRAS = 0.29, L_AV = 0.27, HANCHE = [0.095, -0.13], L_CUISSE = 0.43, L_TIBIA = 0.43;
 
 // ---------- Sculpture ----------
-const COUL = { combi: [0.030, 0.052, 0.085], clair: [0.17, 0.19, 0.21], peau: [0.50, 0.27, 0.175], cheveux: [0.022, 0.014, 0.010], or: [0.75, 0.42, 0.035] };
+const COUL = { veste: [0.034, 0.060, 0.105], pantalon: [0.105, 0.108, 0.112], chaussure: [0.42, 0.40, 0.36], peau: [0.50, 0.27, 0.175], cheveux: [0.030, 0.018, 0.012] };
 const vol = [];
 const ell = (c, r, k, m) => vol.push({ t: 0, c, r, k, m });
 const cone = (a, b, r1, r2, k, m) => vol.push({ t: 1, a, b, r1, r2, k, m, d: [b[0] - a[0], b[1] - a[1], b[2] - a[2]] });
-function sculpter() {
-  ell([0, 0.33, 0.0], [0.172, 0.19, 0.115], 0.03, 'combi');
-  ell([0, 0.12, 0.0], [0.135, 0.2, 0.092], 0.06, 'combi');
-  ell([0, -0.06, 0.006], [0.155, 0.115, 0.105], 0.05, 'combi');
+function sculpter() { // passant ordinaire : veste, pantalon, chaussures claires, formes simples
+  ell([0, 0.31, 0.0], [0.168, 0.20, 0.110], 0.05, 'veste');
+  ell([0, 0.06, 0.0], [0.146, 0.20, 0.102], 0.08, 'veste');
+  ell([0, -0.10, 0.0], [0.150, 0.11, 0.105], 0.04, 'pantalon');
   for (const s of [-1, 1]) {
-    ell([s * 0.075, 0.375, -0.068], [0.082, 0.062, 0.05], 0.035, 'combi');  // pectoraux
-    ell([s * 0.115, 0.30, 0.035], [0.075, 0.15, 0.07], 0.05, 'combi');      // dorsaux
-    ell([s * 0.072, -0.105, 0.058], [0.083, 0.088, 0.075], 0.035, 'combi'); // fessiers
-    cone([s * 0.03, 0.545, 0.018], [s * 0.18, 0.475, 0.008], 0.045, 0.052, 0.05, 'combi'); // trapèzes
-    const ca = Math.sin(BIND) * s, sa = -Math.cos(BIND), E = [s * EP[0], EP[1], 0];
-    const pt = (l, z = 0) => [E[0] + ca * l, E[1] + sa * l, z];
-    ell(E, [0.075, 0.075, 0.072], 0.05, 'combi');
-    cone(E, pt(L_BRAS), 0.057, 0.041, 0.03, 'combi');
-    ell(pt(0.14, -0.016), [0.062, 0.05, 0.045], 0.03, 'combi');             // biceps
-    cone(pt(L_BRAS), pt(L_BRAS + 0.12), 0.043, 0.045, 0.02, 'combi');
-    cone(pt(L_BRAS + 0.11), pt(L_BRAS + L_AV - 0.02), 0.049, 0.034, 0.012, 'clair');
-    ell(pt(L_BRAS + L_AV + 0.045), [0.05, 0.043, 0.043], 0.02, 'clair');    // poing
-    cone(pt(L_BRAS + L_AV + 0.02, -0.03), pt(L_BRAS + L_AV + 0.065, -0.044), 0.016, 0.014, 0.012, 'clair');
+    cone([s * 0.04, 0.50, 0.01], [s * 0.18, 0.465, 0.0], 0.055, 0.060, 0.06, 'veste');
+    const ca = Math.sin(BIND) * s, sa = -Math.cos(BIND), E = [s * EP[0], EP[1], 0], pt = (l, z = 0) => [E[0] + ca * l, E[1] + sa * l, z];
+    cone(E, pt(L_BRAS), 0.066, 0.052, 0.05, 'veste');
+    cone(pt(L_BRAS), pt(L_BRAS + L_AV - 0.02), 0.052, 0.044, 0.03, 'veste');
+    ell(pt(L_BRAS + L_AV + 0.045), [0.052, 0.038, 0.032], 0.012, 'peau');
     const x = s * HANCHE[0], g = HANCHE[1] - L_CUISSE, p = g - L_TIBIA;
-    cone([x, HANCHE[1], 0], [x, g, -0.004], 0.092, 0.056, 0.04, 'combi');
-    ell([x, HANCHE[1] - 0.16, -0.026], [0.07, 0.15, 0.062], 0.04, 'combi'); // quadriceps
-    cone([x, g, -0.004], [x, g - 0.12, 0.004], 0.056, 0.055, 0.03, 'combi');
-    cone([x, g - 0.09, 0.006], [x, p, 0.008], 0.062, 0.042, 0.012, 'clair');
-    ell([x, g - 0.14, 0.03], [0.05, 0.11, 0.045], 0.03, 'clair');           // mollet
-    cone([x, p - 0.02, 0.022], [x, p - 0.055, -0.135], 0.045, 0.035, 0.03, 'clair');
+    cone([x, HANCHE[1], 0], [x, g, 0], 0.090, 0.066, 0.05, 'pantalon');
+    cone([x, g, 0], [x, p + 0.02, 0.004], 0.066, 0.055, 0.03, 'pantalon');
+    cone([x, p - 0.018, 0.022], [x, p - 0.040, -0.120], 0.046, 0.038, 0.02, 'chaussure');
   }
-  cone([0, 0.50, 0.012], [0, 0.65, -0.004], 0.056, 0.051, 0.025, 'peau');
-  ell([0, 0.755, -0.01], [0.076, 0.103, 0.092], 0.02, 'peau');
-  ell([0, 0.70, -0.045], [0.05, 0.05, 0.05], 0.03, 'peau');
-  cone([0, 0.765, -0.095], [0, 0.735, -0.113], 0.009, 0.014, 0.014, 'peau');
-  for (const s of [-1, 1]) ell([s * 0.078, 0.745, 0.0], [0.012, 0.028, 0.018], 0.008, 'peau');
-  ell([0, 0.79, 0.014], [0.084, 0.088, 0.094], 0.012, 'cheveux');
-  ell([0, 0.725, 0.045], [0.07, 0.07, 0.055], 0.02, 'cheveux');
+  cone([0, 0.47, 0.012], [0, 0.585, 0.004], 0.088, 0.066, 0.05, 'veste'); // col
+  cone([0, 0.56, 0.006], [0, 0.66, 0.0], 0.052, 0.050, 0.008, 'peau');
+  ell([0, 0.735, -0.006], [0.078, 0.108, 0.092], 0.02, 'peau');
+  ell([0, 0.775, 0.014], [0.088, 0.090, 0.098], 0.012, 'cheveux');
+  ell([0, 0.715, 0.042], [0.076, 0.070, 0.062], 0.02, 'cheveux');
 }
 sculpter();
-const proche = { combi: 0, clair: 0, peau: 0, cheveux: 0 }; // distance au volume le plus proche, par matière
+const proche = Object.fromEntries(Object.keys(COUL).map((k) => [k, 0])); // distance au volume le plus proche, par matière
 function sdf(x, y, z) {
   let d = 1e3;
-  proche.combi = proche.clair = proche.peau = proche.cheveux = 1;
+  for (const k in proche) proche[k] = 1;
   for (const v of vol) {
     let q;
     if (v.t === 0) {
@@ -70,7 +58,7 @@ function sdf(x, y, z) {
 }
 
 function maillage() { // « surface nets » : un sommet par cellule traversée, d'où des formes arrondies
-  const P = 0.0125, m = [-0.8, -1.13, -0.22], n = [129, 164, 36];
+  const P = 0.015, m = [-0.8, -1.13, -0.21], n = [108, 138, 29];
   const [nx, ny, nz] = n, D = new Float32Array(nx * ny * nz), id = (i, j, k) => i + nx * (j + ny * k);
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = m[0] + i * P, y = m[1] + j * P;
@@ -108,13 +96,7 @@ function maillage() { // « surface nets » : un sommet par cellule traversée, 
     const c = [0, 0, 0], mini = Math.min(...Object.values(proche));
     let tot = 0, occ = 0;
     const ajout = (k, w) => { tot += w; for (let q = 0; q < 3; q++) c[q] += COUL[k][q] * w; };
-    const col0 = smoothstep(y, 0.558, 0.574), or = smoothstep(y, 0.03, 0.04) * (1 - smoothstep(y, 0.07, 0.08)) * (Math.abs(x) < 0.2 ? 1 : 0);
-    for (const k in proche) {
-      const w = Math.max(0, 1 - (proche[k] - mini) / 0.009);
-      if (k === 'peau') { ajout('peau', w * col0); ajout('combi', w * (1 - col0)); }
-      else if (k === 'combi') { ajout('combi', w * (1 - or)); ajout('or', w * or); }
-      else ajout(k, w);
-    }
+    for (const k in proche) ajout(k, Math.max(0, 1 - (proche[k] - mini) / 0.009));
     for (let q = 0; q < 3; q++) c[q] /= tot;
     for (const s of [0.02, 0.05, 0.1]) occ += Math.max(0, s - sdf(x + g.x * s, y + g.y * s, z + g.z * s)) / s;
     const ao = clamp(1 - occ * 0.42, 0.25, 1);
@@ -163,74 +145,6 @@ function articuler(geo, mat) {
   return { mesh, ...r };
 }
 
-// ---------- Cape : tissu simulé ----------
-// Le tissu est plus large que son attache : il plisse tout seul.
-const NX = 16, NY = 16, ATTACHE = 0.38, LARG = 0.42, LONG = 1.12;
-function creerCape(scene) {
-  const geo = new THREE.PlaneGeometry(1, 1, NX, NY);
-  const mat = new THREE.MeshPhysicalMaterial({ color: 0x23272b, roughness: 0.95, sheen: 0.35, sheenRoughness: 0.7, sheenColor: new THREE.Color(0x7d8790), side: THREE.DoubleSide });
-  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; scene.add(mesh);
-  const n = (NX + 1) * (NY + 1), P = new Float32Array(n * 3), A = new Float32Array(n * 3), liens = [], raideurs = [];
-  const id = (i, j) => j * (NX + 1) + i, larg = (j) => LARG * (1 + 0.95 * (j / NY));
-  const lier = (a, b, l) => liens.push([a * 3, b * 3, l]);
-  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
-    if (i < NX) lier(id(i, j), id(i + 1, j), larg(j) / NX);
-    if (j < NY) lier(id(i, j), id(i, j + 1), LONG / NY);
-    // Raideur : le tissu ondule en grands plis au lieu de se chiffonner.
-    if (i < NX - 3) raideurs.push([id(i, j) * 3, id(i + 4, j) * 3, (4 * larg(j) * 0.84) / NX]);
-    if (i < NX && j < NY) { const l = Math.hypot(larg(j) / NX, LONG / NY); lier(id(i, j), id(i + 1, j + 1), l); lier(id(i + 1, j), id(i, j + 1), l); }
-  }
-  const NM = liens.length; liens.push(...raideurs); // au-delà de NM : distance minimale seulement
-  const LA = Int32Array.from(liens, (l) => l[0]), LB = Int32Array.from(liens, (l) => l[1]), LL = Float32Array.from(liens, (l) => l[2]), NL = liens.length;
-  const v = new THREE.Vector3(), inv = new THREE.Matrix4();
-  let init = false, reste = 0;
-  const poser = (i, j, M) => { const u = i / NX - 0.5; return v.set(u * mix(ATTACHE, larg(j) * 0.93, j / NY), 0.505 - 0.05 * Math.abs(u * 2) ** 2 - (j / NY) * LONG, 0.125 - 0.1 * (u * 2) ** 2 * (1 - j / NY) + 0.05 * (j / NY) + Math.cos(i * 1.57) * 0.016).applyMatrix4(M); };
-  return {
-    simuler(dt, t, M, vent) {
-      if (!init || dt > 0.09) { for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) poser(i, j, M).toArray(P, id(i, j) * 3); A.set(P); init = true; }
-      inv.copy(M).invert();
-      reste = Math.min(reste + dt, 0.034);
-      const h = 1 / 90, force = Math.hypot(...vent), kv = force > 26 ? 26 / force : 1;
-      for (; reste >= h; reste -= h, t += h) {
-        for (let j = 1; j <= NY; j++) for (let i = 0; i <= NX; i++) {
-          const k = id(i, j), g = k * 3;
-          // Normale locale du tissu : le vent pousse les faces, il glisse le long des plis.
-          const a = id(Math.min(i + 1, NX), j) * 3, b = id(Math.max(i - 1, 0), j) * 3, c = id(i, Math.min(j + 1, NY)) * 3, d = id(i, j - 1) * 3;
-          const ux = P[a] - P[b], uy = P[a + 1] - P[b + 1], uz = P[a + 2] - P[b + 2], wx = P[c] - P[d], wy = P[c + 1] - P[d + 1], wz = P[c + 2] - P[d + 2];
-          let X = uy * wz - uz * wy, Y = uz * wx - ux * wz, Z = ux * wy - uy * wx; const l = Math.sqrt(X * X + Y * Y + Z * Z) || 1; X /= l; Y /= l; Z /= l;
-          const f = j / NY, tb = 1.2 + force * kv * 0.16;
-          const vx = vent[0] * kv + Math.sin(t * 7.1 + f * 6 + i * 0.5) * tb, vy = vent[1] * kv + Math.sin(t * 9.7 - f * 8 + i * 0.8) * tb, vz = vent[2] * kv + (1 - Math.min(force * 0.1, 1)) * 0.5 + Math.sin(t * 6.3 + f * 7 - i * 0.6) * tb;
-          const pr = (vx * X + vy * Y + vz * Z) * 3.6;
-          const h2 = h * h, x = P[g], y = P[g + 1], z = P[g + 2];
-          P[g] = x + clamp((x - A[g]) * 0.97, -0.14, 0.14) + (X * pr + vx * 1.1) * h2;
-          P[g + 1] = y + clamp((y - A[g + 1]) * 0.97, -0.14, 0.14) + (Y * pr + vy * 1.1 - 9.8) * h2;
-          P[g + 2] = z + clamp((z - A[g + 2]) * 0.97, -0.14, 0.14) + (Z * pr + vz * 1.1) * h2;
-          A[g] = x; A[g + 1] = y; A[g + 2] = z;
-        }
-        for (let i = 0; i <= NX; i++) poser(i, 0, M).toArray(P, i * 3);
-        for (let it = 0; it < 6; it++) for (let e = 0; e < NL; e++) {
-          const a = LA[e], b = LB[e], l = LL[e];
-          const dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6;
-          if (e >= NM && d > l) continue;
-          const fa = a <= NX * 3, fb = b <= NX * 3; if (fa && fb) continue;
-          const k = ((d - l) / d) * (fa || fb ? 1 : 0.5);
-          if (!fa) { P[a] += dx * k; P[a + 1] += dy * k; P[a + 2] += dz * k; }
-          if (!fb) { P[b] -= dx * k; P[b + 1] -= dy * k; P[b + 2] -= dz * k; }
-        }
-        for (let k = NX + 1; k < n; k++) { // la cape reste dans le dos
-          v.fromArray(P, k * 3).applyMatrix4(inv);
-          if (v.y < 0.56 && v.y > -1.05 && Math.abs(v.x) < 0.26) {
-            const dos = (v.y > -0.2 ? 0.135 : 0.1) * Math.sqrt(Math.max(0, 1 - (v.x / 0.27) ** 2)) + 0.012;
-            if (v.z < dos) { v.z = dos; v.applyMatrix4(M).toArray(P, k * 3); }
-          }
-        }
-      }
-      geo.attributes.position.array.set(P); geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
-    },
-    reinit() { init = false; },
-  };
-}
-
 export function creerHeros(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0, 0);
@@ -255,36 +169,35 @@ export function creerHeros(canvas) {
 
   const corps = new THREE.Group(); corps.rotation.order = 'YXZ';
   const buste = new THREE.Group(); corps.add(buste); scene.add(corps);
-  const r = articuler(maillage(), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.52, clearcoat: 0.12, clearcoatRoughness: 0.5 }));
+  const r = articuler(maillage(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }));
   buste.add(r.mesh);
-  const cape = creerCape(scene);
   scene.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  // Ombre au sol, sous les pieds du marcheur
+  const tache = document.createElement('canvas'); tache.width = tache.height = 64; { const g = tache.getContext('2d'), d = g.createRadialGradient(32, 32, 4, 32, 32, 32); d.addColorStop(0, 'rgba(8,10,16,.62)'); d.addColorStop(0.55, 'rgba(8,10,16,.26)'); d.addColorStop(1, 'rgba(8,10,16,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64); }
+  const ombre = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(tache), transparent: true, depthWrite: false })); ombre.rotation.x = -Math.PI / 2; ombre.position.y = -PIEDS + 0.012; scene.add(ombre);
   const { brasG, brasD, jambeG, jambeD } = r;
-  let tAvant = 0;
 
   return {
     taille(w, h, ratio) { renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; },
-    reinit() { cape.reinit(); },
     ambiance(a) {
       const [e, n, h] = a.soleil;
-      soleil.position.set(e * 10, h * 10, -n * 10);
+      soleil.position.set(e * 10, Math.max(h, 0.15) * 10, -n * 10); // jamais éclairé par en dessous, même soleil couché
       soleil.color.setRGB(...a.heros.soleil); soleil.intensity = a.heros.force;
       scene.environmentIntensity = a.heros.ambiance; renderer.toneMappingExposure = a.heros.exposition;
     },
-    // e : { t, cap, tangage, roulis, allure 0..1, boost 0..1, vent[3], camPos[3], camDir[3], camHaut[3], fovy }
+    // e : { t, cap, tangage, roulis, allure 0..1, boost 0..1, pied 0..1, phase (rad), course 0..1, pas 0..1, camPos[3], camDir[3], camHaut[3], fovy }
     dessiner(e) {
-      const a = e.allure, s = Math.sin(e.t * 1.6), dt = clamp(e.t - tAvant, 0, 0.1); tAvant = e.t;
-      corps.position.y = (1 - a) * s * 0.06;
-      corps.rotation.set(e.tangage, -e.cap, -e.roulis);
-      buste.rotation.x = -a * 1.42;
-      brasD.haut.rotation.set(mix(0.1, 2.75, e.boost), 0, mix(0.27 + s * 0.03, 0.12, Math.max(a * 0.6, e.boost)));
-      brasG.haut.rotation.set(mix(0.1, -0.2, a), 0, -mix(0.27 + s * 0.03, 0.2, a));
-      brasD.bas.rotation.x = mix(0.32, 0.08, Math.max(a, e.boost));
-      brasG.bas.rotation.x = mix(0.32, 0.12, a);
-      jambeG.haut.rotation.set(mix(0.32, -0.02, a), 0, -0.02); jambeG.bas.rotation.x = mix(-0.6, -0.08, a);
-      jambeD.haut.rotation.set(mix(0.05, 0.03, a), 0, 0.02); jambeD.bas.rotation.x = mix(-0.14, -0.2, a);
-      scene.updateMatrixWorld(true);
-      cape.simuler(dt, e.t, buste.matrixWorld, e.vent);
+      const a = e.allure, s = Math.sin(e.t * 1.6), m = e.pied, ph = e.phase, am = e.pas * mix(0.42, 0.78, e.course), co = e.course * e.pas, v = (x, y) => mix(x, y, m); // v : du vol à la marche
+      corps.position.y = v((1 - a) * s * 0.06, e.pas * (Math.abs(Math.cos(ph)) - 0.9) * mix(0.022, 0.05, e.course));
+      corps.rotation.set(v(e.tangage, 0), -e.cap, v(-e.roulis, 0));
+      buste.rotation.x = v(-a * 1.42, -0.14 * co);
+      const bras = (b, sg, haut, bas, cote) => { b.haut.rotation.set(v(haut, Math.sin(ph) * sg * am * 0.85), 0, v(cote, Math.sign(cote) * 0.13)); b.bas.rotation.x = v(bas, mix(0.16, 1.25, co) + Math.max(0, Math.sin(ph) * sg) * am * 0.5); };
+      bras(brasD, 1, mix(0.1, 2.75, e.boost), mix(0.32, 0.08, Math.max(a, e.boost)), mix(0.27 + s * 0.03, 0.12, Math.max(a * 0.6, e.boost)));
+      bras(brasG, -1, mix(0.1, -0.2, a), mix(0.32, 0.12, a), -mix(0.27 + s * 0.03, 0.2, a));
+      const jambe = (j, sg, haut, bas, cote) => { const q = Math.sin(ph) * sg; j.haut.rotation.set(v(haut, q * am + 0.06 * e.pas), 0, v(cote, 0)); j.bas.rotation.x = v(bas, -0.05 - e.pas * mix(0.55, 1.35, e.course) * Math.max(0, Math.cos(ph) * sg) - 0.18 * Math.max(0, -q) * e.pas); };
+      jambe(jambeG, 1, mix(0.16, -0.02, a), mix(-0.30, -0.08, a), -0.02);
+      jambe(jambeD, -1, mix(0.02, 0.03, a), mix(-0.10, -0.2, a), 0.02);
+      ombre.material.opacity = m;  ombre.visible = m > 0.02;
       camera.position.fromArray(e.camPos); camera.up.fromArray(e.camHaut);
       camera.lookAt(e.camPos[0] + e.camDir[0], e.camPos[1] + e.camDir[1], e.camPos[2] + e.camDir[2]);
       camera.fov = (e.fovy * 180) / Math.PI; camera.updateProjectionMatrix();

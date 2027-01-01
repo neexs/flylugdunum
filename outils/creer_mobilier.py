@@ -3,7 +3,7 @@ Usage : python creer_mobilier.py DONNEES DOSSIER   ->  mobilier.glb, modeles_mob
 import sys, os, json, math
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import convertir_batiments as cb, creer_rues as cr, modeles_rue as mr, plan_bellecour as pb
+import convertir_batiments as cb, creer_rues as cr, modeles_rue as mr, plan_bellecour as pb, vie_de_rue as vr
 PIERRE, FER, BOIS, VERT, BLANC, ROUGE, VERRE = (.50, .46, .38), (.025, .035, .032), (.030, .075, .045), (.045, .085, .025), (.70, .70, .68), (.42, .012, .016), (.10, .13, .14)
 # Contours lus sur la photo : chaque liste est une ligne de murets ou de garde-corps
 MURETS = [[(2712, 2020), (2895, 2095)], [(2712, 2020), (2684, 2096)], [(2645, 2186), (2622, 2250), (2652, 2262)], [(2895, 2095), (2868, 2160), (2890, 2168), (2917, 2112)], [(2775, 2310), (2806, 2322), (2835, 2330), (2857, 2268), (2838, 2262), (2816, 2322)],
@@ -68,7 +68,9 @@ def main(don, dos):
         for a, b in zip(q, np.roll(q, -1, 0)):
             u = (b - a) / (np.linalg.norm(b - a) + 1e-9); n = np.array([-u[1], u[0]]); n = n if n @ (a - ce) > 0 else -n; P4 = lambda e0, h0, e1, h1: [np.array([*(p + n * e - o), z + h]) for p, e, h in ((a, e0, h0), (b, e0, h0), (b, e1, h1), (a, e1, h1))]
             for e0, h0, e1, h1, nn in ((0, .15, 0, .40, -n), (0, .40, .42, .40, None), (.42, .40, .42, -.3, n)): mur.quad(P4(e0, h0, e1, h1), [np.array([0, 0, 1.]) if nn is None else np.array([*nn, 0])] * 4, PIERRE, .08)
-    G = poser(don, w, alt); G['mur'] = [((o[0], o[1], zo), 0.)]
+    import creer_relief_sol as rs
+    G = poser(don, w, alt); SD = rs.lecteur(np.load(don + '/sd_place.npy')); CA = pb.carte(don); PL = vr.poser(G, don, dos, w, alt, SD, np.load(don + '/passages.npy'), CA['objets'], CA['rues'], cb.ZONE_PHOTO, [w(np.mean([a, b], 0)) for _, a, b, _ in TERRASSES] + [w(a) for _, a, _, _ in TERRASSES])
+    mr.MODELES.update(vr.MODELES); mr.MODELES.update(PL); G['mur'] = [((o[0], o[1], zo), 0.)]
     for x, y, a in METRO: q = w((x, y)); G.setdefault('metro', []).append(((*q, alt(q, True)), a))
     G = {k: v for k, v in G.items() if v}; T, n = cr.ecrire_modeles(dos + '/modeles_mobilier.bin', {k: mur.fini() if k == 'mur' else (mr.MODELES[k] if k in mr.MODELES else globals()[k])() for k in G}); cr.ecrire_case(dos + '/mobilier.glb', 'modeles_mobilier.bin', T, n, G); print({k: len(v) for k, v in G.items()}, round(n / 1e6, 1), 'Mo')
 # Feux des véhicules, relevés sur la carte : ligne d'arrêt, sens de marche, phase (a : est-ouest, b : nord-sud)
